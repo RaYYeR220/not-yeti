@@ -77,11 +77,11 @@ function Block({ igloo, block, now }: { igloo: IglooState; block: IceBlock; now:
 function Confirm({ igloo, block }: { igloo: IglooState; block: IceBlock }) {
   const market = act.market(block.coinType), { base } = market;
   const quote = useQuote({ market, side: "buy", amount: block.amount }), confirm = useSend();
-  const minOut = quote.data ? withSlippage(quote.data.amountOut, 100) : 0n;
+  const minOut = quote.fresh ? withSlippage(quote.fresh.amountOut, 100) : 0n;
   return (
     <div className="confirm">
-      <p>Right now it buys about <b>{quote.data ? amount(quote.data.amountOut, base.decimals) : "…"} {base.symbol}</b>. Do nothing and nothing is bought.</p>
-      <Button primary busy={confirm.isPending} disabled={!quote.data || quote.data.tooBig}
+      <p>Right now it buys about <b>{quote.shown ? amount(quote.shown.amountOut, base.decimals) : "…"} {base.symbol}</b>. Do nothing and nothing is bought.</p>
+      <Button primary busy={confirm.isPending} disabled={!quote.fresh || quote.fresh.tooBig}
         onClick={() => confirm.mutate({ build: (tx) => act.thaw(tx, { igloo: igloo.id, market, block: block.id, minOut }) })}>
         {confirm.isPending ? "Buying" : "Still want it. Buy"}
       </Button>

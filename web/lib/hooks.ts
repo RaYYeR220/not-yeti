@@ -38,14 +38,18 @@ export function useNow(everyMs = 1_000): number | null {
   return ahead === undefined ? null : now + ahead;
 }
 
-/** The price, plus the rules this buy would break. Asks again every few seconds. */
+/**
+ * The price, plus the rules this buy would break. Asks again every few seconds.
+ * `fresh` is the price of exactly what was asked, or null: only sign with that one.
+ */
 export function useQuote(o: { market: Market; side: "buy" | "sell"; amount: bigint; igloo?: string }) {
   const amount = useSettled(o.amount, 300);
-  return useQuery({
+  const { data, error, isPlaceholderData } = useQuery({
     queryKey: ["quote", o.market.pool, o.side, String(amount), o.igloo], enabled: amount > 0n, refetchInterval: 5_000,
     placeholderData: (last) => last, retry: 1,
     queryFn: () => reads.quote({ ...o, amount }),
   });
+  return { shown: data ?? null, fresh: data && !isPlaceholderData && amount === o.amount ? data : null, error };
 }
 
 /** Sends one transaction, then refreshes everything it could have changed. */

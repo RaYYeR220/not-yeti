@@ -20,13 +20,13 @@ export function Swap({ igloo, markets }: { igloo: IglooState; markets: Market[] 
   let size = 0n, typo: string | null = null;
   if (text.trim()) try { size = parseAmount(text, from.decimals); } catch (e) { typo = (e as Error).message; }
   const quote = useQuote({ market, side, amount: size, igloo: igloo.id });
-  const fresh = size > 0n && !!quote.data && !quote.isPlaceholderData;
-  const reasons = side === "buy" && fresh ? quote.data!.reasons : [];
+  const { fresh } = quote;
+  const reasons = (side === "buy" && fresh?.reasons) || [];
   const hot = reasons.length > 0, tooMuch = size > held;
   const now = useNow(15_000) ?? Date.now();
 
   const trade = useSend(), force = useSend();
-  const minOut = quote.data ? withSlippage(quote.data.amountOut, bps) : 0n;
+  const minOut = fresh ? withSlippage(fresh.amountOut, bps) : 0n;
   const settle = { onSuccess: () => setText("") };
   const busy = trade.isPending || force.isPending;
   const change = (next: () => void) => { next(); trade.reset(); force.reset(); };
@@ -57,12 +57,12 @@ export function Swap({ igloo, markets }: { igloo: IglooState; markets: Market[] 
       </label>
       <div className="field out">
         <span>You get about</span>
-        <output>{size && quote.data ? show(quote.data.amountOut, to.decimals) : "0"}</output>
+        <output>{size && quote.shown ? show(quote.shown.amountOut, to.decimals) : "0"}</output>
         <b>{to.symbol}</b>
       </div>
 
       <div className="fine">
-        <span>At least {show(fresh ? minOut : 0n, to.decimals)} {to.symbol}</span>
+        <span>At least {show(minOut, to.decimals)} {to.symbol}</span>
         <span role="group" aria-label="Price tolerance">
           {SLIPPAGE.map((s) => <button key={s} type="button" aria-pressed={bps === s} onClick={() => setBps(s)}>{s / 100}%</button>)}
         </span>
@@ -86,7 +86,7 @@ export function Swap({ igloo, markets }: { igloo: IglooState; markets: Market[] 
           </Button>
         </>
       ) : (
-        <Button primary busy={busy} disabled={!fresh || tooMuch || quote.data!.tooBig}
+        <Button primary busy={busy} disabled={!fresh || tooMuch || fresh.tooBig}
           onClick={() => trade.mutate({ build: (tx) => act[side](tx, { igloo: igloo.id, market, amount: size, minOut }) }, settle)}>
           {trade.isPending ? "Sending" : tooMuch ? `Not enough ${from.symbol}` : `${side === "buy" ? "Buy" : "Sell"} ${market.base.symbol}`}
         </Button>
@@ -94,7 +94,7 @@ export function Swap({ igloo, markets }: { igloo: IglooState; markets: Market[] 
 
       {igloo.ice.length >= 8 && hot && <p className="problem">Eight ice blocks is the most an igloo holds. Cancel one first.</p>}
       {typo && <p className="problem">{typo}.</p>}
-      {quote.data?.tooBig && <p className="problem">The pool can't fill a trade this big.</p>}
+      {fresh?.tooBig && <p className="problem">The pool can't fill a trade this big.</p>}
       {refused
         ? <p className="refused" role="status">The contract said: “{refused.message}.” Nothing was bought. <Proof digest={refused.digest!}>See it on Sui</Proof></p>
         : <Problem error={force.error ?? trade.error ?? (size ? quote.error : null)} />}
