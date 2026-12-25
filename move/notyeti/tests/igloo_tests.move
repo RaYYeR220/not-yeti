@@ -8,6 +8,7 @@ use notyeti::world::{Self, QUOTE, MEME, OTHER};
 use std::unit_test::{assert_eq, destroy};
 use sui::balance;
 use sui::coin;
+use sui::event;
 
 const MINUTE: u64 = 60_000;
 const HOUR: u64 = 3_600_000;
@@ -206,6 +207,9 @@ fun a_thawed_buy_goes_through_when_confirmed() {
     assert_eq!(w.igloo().held<_, MEME>(), 900);
     let (_, _, _, confirmed, _) = w.igloo().tally();
     assert_eq!(confirmed, 1);
+    let bought = event::events_by_type<igloo::Bought>();
+    assert_eq!(bought[bought.length() - 1].bought_from(), option::some(block));
+    assert_eq!(bought[0].bought_from(), option::none());
     w.end();
 }
 

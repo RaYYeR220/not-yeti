@@ -36,6 +36,8 @@ export function parseEvent(d: Pick<Deployment, "core">, type: string, bytes: Uin
 
 export type Entry = IglooEvent & { at: number; digest: string; sender: string; checkpoint: number };
 
+export interface Past { entries: Entry[]; complete: boolean }
+
 /** What waiting did to one frozen buy. */
 export interface Verdict {
   block: string; coinType: string; amount: bigint; reasons: ReturnType<typeof reasons>;
@@ -56,16 +58,28 @@ export class History {
   readonly d: Deployment;
   constructor(client: SuiGraphQLClient, deployment: Deployment) { this.client = client; this.d = deployment; }
 
-  /** Everything that ever happened to an igloo, newest first. */
-  async entries(igloo: string, { pages = 10 } = {}): Promise<Entry[]> {
+  /**
+   * What happened to an igloo, newest first. `complete` is false if something is
+   * missing: there were more than `pages` pages, or an event couldn't be read.
+   * Anyone may pay into an igloo, so a stranger can make its history long.
+   */
+  async entries(igloo: string, { pages = 20 } = {}): Promise<Past> {
     const out: Entry[] = [];
+    let complete = true;
     let before: string | null = null;
-    for (let i = 0; i < pages; i++) {
+    for (let i = 0; ; i++) {
+      if (i === pages) { complete = false; break; }
       const page: TransactionPage = (await this.ask<{ transactions: TransactionPage }>(TRANSACTIONS, { igloo, before })).transactions;
       for (const t of page.nodes.toReversed()) {
         const { timestamp, checkpoint, events } = t.effects;
+        if (events.pageInfo.hasNextPage) complete = false;
         for (const e of events.nodes.toReversed()) {
-          const event = parseEvent(this.d, e.contents.type.repr, fromBase64(e.contents.bcs));
+          let event: IglooEvent | null = null;
+          try {
+            event = parseEvent(this.d, e.contents.type.repr, fromBase64(e.contents.bcs));
+          } catch {
+            complete = false;
+          }
           if (event?.igloo !== normalizeSuiAddress(igloo)) continue;
           out.push({ ...event, at: Date.parse(timestamp), digest: t.digest, sender: t.sender.address, checkpoint: checkpoint.sequenceNumber });
         }
@@ -73,7 +87,7 @@ export class History {
       if (!page.pageInfo.hasPreviousPage) break;
       before = page.pageInfo.startCursor;
     }
-    return out;
+    return { entries: out, complete };
   }
 
   /** Pool prices as they were at past checkpoints. Null for the latest. */
@@ -142,7 +156,7 @@ interface TransactionPage {
   pageInfo: { hasPreviousPage: boolean; startCursor: string };
   nodes: {
     digest: string; sender: { address: string };
-    effects: { timestamp: string; checkpoint: { sequenceNumber: number }; events: { nodes: { contents: { type: { repr: string }; bcs: string } }[] } };
+    effects: { timestamp: string; checkpoint: { sequenceNumber: number }; events: { pageInfo: { hasNextPage: boolean }; nodes: { contents: { type: { repr: string }; bcs: string } }[] } };
   }[];
 }
 type PoolNode = { asMoveObject: { contents: { json: { current_sqrt_price: string } } } } | null;
@@ -152,7 +166,7 @@ const TRANSACTIONS = `query ($igloo: SuiAddress!, $before: String) {
     pageInfo { hasPreviousPage startCursor }
     nodes {
       digest sender { address }
-      effects { timestamp checkpoint { sequenceNumber } events { nodes { contents { type { repr } bcs } } } }
+      effects { timestamp checkpoint { sequenceNumber } events(first: 50) { pageInfo { hasNextPage } nodes { contents { type { repr } bcs } } } }
     }
   }
 }`;

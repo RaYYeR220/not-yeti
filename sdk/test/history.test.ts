@@ -34,7 +34,7 @@ function chain(txs: (readonly [string, { toBytes(): Uint8Array }])[][], price: R
     digest: `tx${i + 1}`, sender: { address: ME },
     effects: {
       timestamp: new Date((i + 1) * 60_000).toISOString(), checkpoint: { sequenceNumber: i + 1 },
-      events: { nodes: events.map(([name, value]) => ({ contents: { type: { repr: `${CORE}::igloo::${name}` }, bcs: toBase64(value.toBytes()) } })) },
+      events: { pageInfo: { hasNextPage: false }, nodes: events.map(([name, value]) => ({ contents: { type: { repr: `${CORE}::igloo::${name}` }, bcs: toBase64(value.toBytes()) } })) },
     },
   }));
   let asked = 0;
@@ -55,9 +55,18 @@ function chain(txs: (readonly [string, { toBytes(): Uint8Array }])[][], price: R
 
 test("reads every page, newest first, and skips other igloos", async () => {
   const { history, asked } = chain([[freeze(1)], [freeze(2, addr(0x99))], [cancel(1)], [buy(null)]], {}, 2);
-  const entries = await history.entries(IGLOO);
+  const { entries, complete } = await history.entries(IGLOO);
+  assert.equal(complete, true);
   assert.deepEqual(entries.map((e) => [e.kind, e.digest, e.checkpoint]), [["Bought", "tx4", 4], ["Cancelled", "tx3", 3], ["Frozen", "tx1", 1]]);
   assert.equal(asked(), 2);
+});
+
+test("admits when something is missing", async () => {
+  const long = chain([[freeze(1)], [cancel(1)], [buy(null)]], {}, 1).history;
+  assert.deepEqual(await long.entries(IGLOO, { pages: 2 }).then((p) => [p.entries.length, p.complete]), [2, false]);
+  assert.deepEqual(await long.entries(IGLOO, { pages: 3 }).then((p) => [p.entries.length, p.complete]), [3, true]);
+  const odd = chain([[["Sold", bcs.u8().serialize(1)]], [buy(null)]], {}).history;
+  assert.deepEqual(await odd.entries(IGLOO).then((p) => [p.entries.length, p.complete]), [1, false]);
 });
 
 test("ignores events from other packages", () => {
@@ -72,7 +81,7 @@ test("says when Lofi was wrong", async () => {
     [[freeze(1), freeze(2)], [freeze(3)], [freeze(4)], [cancel(1)], [buy(2)], [cancel(3)]],
     { 0: 2, 1: 1, 2: 4, 5: 1.001 },
   );
-  const verdicts = await history.verdicts(await history.entries(IGLOO));
+  const verdicts = await history.verdicts((await history.entries(IGLOO)).entries);
   assert.deepEqual(verdicts.map((v) => [v.block, v.outcome, v.change && Math.round(v.change), v.lofiWas]), [
     [addr(4), "waiting", null, null],
     [addr(3), "cancelled", -50, "right"],

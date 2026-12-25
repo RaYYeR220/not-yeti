@@ -1,0 +1,38 @@
+"use client";
+import { createDAppKit } from "@mysten/dapp-kit-react";
+import { SuiGraphQLClient } from "@mysten/sui/graphql";
+import { SuiGrpcClient } from "@mysten/sui/grpc";
+import { getWallets } from "@mysten/wallet-standard";
+import { Actions, Reads } from "notyeti";
+import { History } from "notyeti/history";
+import { deployment } from "./deployment.ts";
+import { browserPasskeys } from "./passkey.ts";
+import { PasskeyWallet } from "./passkey-wallet.ts";
+
+const { network } = deployment;
+
+export const client = new SuiGrpcClient({
+  network, baseUrl: process.env.NEXT_PUBLIC_SUI_RPC ?? `https://fullnode.${network}.sui.io:443`,
+});
+export const act = new Actions(deployment);
+export const reads = new Reads(client, act);
+export const history = new History(new SuiGraphQLClient({ network, url: `https://graphql.${network}.sui.io/graphql` }), deployment);
+export const quoteType = deployment.markets[0]!.quote.type;
+
+export const passkeys = new PasskeyWallet({
+  clients: [client], provider: browserPasskeys(), store: localStorage,
+  hasIgloo: async (address) => (await reads.igloo(address, quoteType)) !== null,
+});
+
+export const kit = createDAppKit({
+  networks: [network],
+  createClient: () => client,
+  slushWalletConfig: { appName: "Not Yeti" },
+  walletInitializers: [{ id: "passkey", initialize: () => ({ unregister: getWallets().register(passkeys) }) }],
+});
+
+declare module "@mysten/dapp-kit-react" {
+  interface Register { dAppKit: typeof kit }
+}
+
+export const explorer = (kind: "tx" | "object" | "account", id: string) => `https://suiscan.xyz/${network}/${kind}/${id}`;

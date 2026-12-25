@@ -182,7 +182,8 @@ public struct BuyTicket<phantom Q, phantom X> {
     amount: u64,
     min_out: u64,
     agent: Option<ID>,
-    thawed: bool,
+    /// The ice block this buy came from, if it was frozen.
+    block: Option<ID>,
 }
 
 public struct SellTicket<phantom Q, phantom X> {
@@ -197,7 +198,7 @@ public struct SellTicket<phantom Q, phantom X> {
 public struct Opened has copy, drop { igloo: ID, owner: address, quote: TypeName }
 public struct Deposited has copy, drop { igloo: ID, coin: TypeName, amount: u64 }
 public struct Bought has copy, drop {
-    igloo: ID, coin: TypeName, spent: u64, received: u64, thawed: bool, by_agent: bool,
+    igloo: ID, coin: TypeName, spent: u64, received: u64, block: Option<ID>, by_agent: bool,
 }
 public struct Sold has copy, drop {
     igloo: ID, coin: TypeName, sold: u64, received: u64, at_a_loss: bool,
@@ -315,7 +316,7 @@ public fun begin_buy<Q, X, W: drop>(
         amount,
         min_out,
         agent: access.agent,
-        thawed: false,
+        block: option::none(),
     };
     (igloo.take(amount), ticket)
 }
@@ -329,7 +330,7 @@ public fun settle_buy<Q, X, W: drop>(
     refund: Balance<Q>,
     clock: &Clock,
 ) {
-    let BuyTicket { igloo: id, adapter, amount, min_out, agent, thawed } = ticket;
+    let BuyTicket { igloo: id, adapter, amount, min_out, agent, block } = ticket;
     assert!(id == object::id(igloo) && adapter == name<W>(), EWrongTicket);
     assert!(out.value() >= min_out, ETooLittleOut);
     assert!(refund.value() < amount, EBadRefund);
@@ -346,10 +347,10 @@ public fun settle_buy<Q, X, W: drop>(
     pos.cost = pos.cost + spent;
     if (igloo.buys.length() == rules::ring()) { igloo.buys.remove(0); };
     igloo.buys.push_back(BuyMark { at: clock.timestamp_ms(), size: spent });
-    if (thawed) igloo.tally.confirmed = igloo.tally.confirmed + 1
+    if (block.is_some()) igloo.tally.confirmed = igloo.tally.confirmed + 1
     else igloo.tally.calm_buys = igloo.tally.calm_buys + 1;
     event::emit(Bought {
-        igloo: id, coin: name<X>(), spent, received, thawed, by_agent: agent.is_some(),
+        igloo: id, coin: name<X>(), spent, received, block, by_agent: agent.is_some(),
     });
 }
 
@@ -431,7 +432,7 @@ public fun begin_thawed_buy<Q, X, W: drop>(
         amount: funds.value(),
         min_out,
         agent: option::none(),
-        thawed: true,
+        block: option::some(block),
     };
     (funds, ticket)
 }
@@ -780,3 +781,6 @@ fun ripe<T: copy + drop + store>(slot: &mut Option<Pending<T>>, clock: &Clock): 
 fun share_of(total: u64, part: u64, whole: u64): u64 {
     ((total as u128) * (part as u128) / (whole as u128)) as u64
 }
+
+#[test_only]
+public fun bought_from(event: &Bought): Option<ID> { event.block }
