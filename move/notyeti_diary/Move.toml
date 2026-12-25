@@ -1,0 +1,4 @@
+[package]
+name = "notyeti_diary"
+edition = "2024"
+license = "MIT"

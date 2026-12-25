@@ -15,6 +15,20 @@ export interface Deployment {
   markets: Market[];
   /** Testnet only: a tap that hands out practice money. */
   tap?: { package: string; object: string };
+  /** Private trading diary, where it's available. */
+  diary?: DiaryConfig;
+}
+
+export interface DiaryConfig {
+  /** The `notyeti_diary` package. Immutable, so nobody can change who may read. */
+  package: string;
+  /** Seal key servers, and how many of them have to agree to open a page. */
+  servers: { objectId: string; aggregatorUrl?: string; weight: number }[];
+  threshold: number;
+  /** Walrus: where pages are uploaded and read, and for how many epochs they're kept. */
+  publisher: string;
+  aggregator: string;
+  epochs: number;
 }
 
 /** One DEX pool, seen from the trader's side. */
