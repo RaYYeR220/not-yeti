@@ -3,12 +3,16 @@
 ///
 /// Cetus orders the two coins of a pool itself, so every action comes in two
 /// forms: `_a` when the coin being traded is the pool's coin A, `_b` when it's B.
+///
+/// The numbers are in the order, and the order comes from the core. None of these
+/// functions takes a `TxContext`, so none of them can act for the owner, today or
+/// after an upgrade: an upgrade can't change the inputs of a public function.
 module notyeti_cetus::cetus_adapter;
 
 use cetus::config::GlobalConfig;
 use cetus::pool::{Self, Pool};
 use cetus::tick_math;
-use notyeti::igloo::{Igloo, Access};
+use notyeti::igloo::{Igloo, BuyOrder, SellOrder};
 use notyeti::registry::Registry;
 use sui::balance::{Self, Balance};
 use sui::clock::Clock;
@@ -16,21 +20,17 @@ use sui::clock::Clock;
 /// Only this module can make one. The registry knows the adapter by this type.
 public struct Cetus has drop {}
 
-// === Calm buys ===
+// === Buys: calm ones, and thawed ones the owner confirmed ===
 
 public fun buy_a<X, Q>(
     igloo: &mut Igloo<Q>,
     reg: &Registry,
-    access: &Access,
+    order: BuyOrder<X>,
     config: &GlobalConfig,
     pool: &mut Pool<X, Q>,
-    amount: u64,
-    min_out: u64,
     clock: &Clock,
 ) {
-    let (paid, ticket) = igloo.begin_buy(
-        Cetus {}, reg, access, object::id(pool), amount, min_out, clock,
-    );
+    let (paid, ticket) = igloo.begin_buy(Cetus {}, reg, order, object::id(pool), clock);
     let (out, refund) = b_to_a(config, pool, paid, clock);
     igloo.settle_buy(Cetus {}, ticket, out, refund, clock);
 }
@@ -38,52 +38,12 @@ public fun buy_a<X, Q>(
 public fun buy_b<Q, X>(
     igloo: &mut Igloo<Q>,
     reg: &Registry,
-    access: &Access,
+    order: BuyOrder<X>,
     config: &GlobalConfig,
     pool: &mut Pool<Q, X>,
-    amount: u64,
-    min_out: u64,
     clock: &Clock,
 ) {
-    let (paid, ticket) = igloo.begin_buy(
-        Cetus {}, reg, access, object::id(pool), amount, min_out, clock,
-    );
-    let (out, refund) = a_to_b(config, pool, paid, clock);
-    igloo.settle_buy(Cetus {}, ticket, out, refund, clock);
-}
-
-// === Thawed buys, confirmed by the owner ===
-
-public fun thaw_a<X, Q>(
-    igloo: &mut Igloo<Q>,
-    reg: &Registry,
-    block: ID,
-    config: &GlobalConfig,
-    pool: &mut Pool<X, Q>,
-    min_out: u64,
-    clock: &Clock,
-    ctx: &TxContext,
-) {
-    let (paid, ticket) = igloo.begin_thawed_buy(
-        Cetus {}, reg, block, object::id(pool), min_out, clock, ctx,
-    );
-    let (out, refund) = b_to_a(config, pool, paid, clock);
-    igloo.settle_buy(Cetus {}, ticket, out, refund, clock);
-}
-
-public fun thaw_b<Q, X>(
-    igloo: &mut Igloo<Q>,
-    reg: &Registry,
-    block: ID,
-    config: &GlobalConfig,
-    pool: &mut Pool<Q, X>,
-    min_out: u64,
-    clock: &Clock,
-    ctx: &TxContext,
-) {
-    let (paid, ticket) = igloo.begin_thawed_buy(
-        Cetus {}, reg, block, object::id(pool), min_out, clock, ctx,
-    );
+    let (paid, ticket) = igloo.begin_buy(Cetus {}, reg, order, object::id(pool), clock);
     let (out, refund) = a_to_b(config, pool, paid, clock);
     igloo.settle_buy(Cetus {}, ticket, out, refund, clock);
 }
@@ -93,16 +53,12 @@ public fun thaw_b<Q, X>(
 public fun sell_a<X, Q>(
     igloo: &mut Igloo<Q>,
     reg: &Registry,
-    access: &Access,
+    order: SellOrder<X>,
     config: &GlobalConfig,
     pool: &mut Pool<X, Q>,
-    amount: u64,
-    min_out: u64,
     clock: &Clock,
 ) {
-    let (paid, ticket) = igloo.begin_sell(
-        Cetus {}, reg, access, object::id(pool), amount, min_out, clock,
-    );
+    let (paid, ticket) = igloo.begin_sell(Cetus {}, reg, order, object::id(pool), clock);
     let (out, refund) = a_to_b(config, pool, paid, clock);
     igloo.settle_sell(Cetus {}, ticket, out, refund, clock);
 }
@@ -110,16 +66,12 @@ public fun sell_a<X, Q>(
 public fun sell_b<Q, X>(
     igloo: &mut Igloo<Q>,
     reg: &Registry,
-    access: &Access,
+    order: SellOrder<X>,
     config: &GlobalConfig,
     pool: &mut Pool<Q, X>,
-    amount: u64,
-    min_out: u64,
     clock: &Clock,
 ) {
-    let (paid, ticket) = igloo.begin_sell(
-        Cetus {}, reg, access, object::id(pool), amount, min_out, clock,
-    );
+    let (paid, ticket) = igloo.begin_sell(Cetus {}, reg, order, object::id(pool), clock);
     let (out, refund) = b_to_a(config, pool, paid, clock);
     igloo.settle_sell(Cetus {}, ticket, out, refund, clock);
 }

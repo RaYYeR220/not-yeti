@@ -4,6 +4,48 @@
 [move]
 version = 4
 
+[pinned.mainnet.IntegerMate]
+source = { git = "https://github.com/CetusProtocol/integer-mate.git", subdir = ".", rev = "09a12d9b171122883d9350039d4ed6e8400033b9" }
+use_environment = "mainnet"
+manifest_digest = "E41BBD67BE8940D26C79D78B028477EF5B33BA217A1282C78ACB344CF8A5ECF6"
+deps = { std = "MoveStdlib", sui = "Sui" }
+
+[pinned.mainnet.MoveSTL]
+source = { git = "https://github.com/CetusProtocol/move-stl.git", subdir = ".", rev = "0681fec63a310ae753d03a06f7c05d3e2925bb09" }
+use_environment = "mainnet"
+manifest_digest = "E41BBD67BE8940D26C79D78B028477EF5B33BA217A1282C78ACB344CF8A5ECF6"
+deps = { std = "MoveStdlib", sui = "Sui" }
+
+[pinned.mainnet.MoveStdlib]
+source = { git = "https://github.com/MystenLabs/sui.git", subdir = 'crates\sui-framework\packages\move-stdlib', rev = "2177079a531428cdd05fc726d1fe539ea82ca34c" }
+use_environment = "mainnet"
+manifest_digest = "C4FE4C91DE74CBF223B2E380AE40F592177D21870DC2D7EB6227D2D694E05363"
+deps = {}
+
+[pinned.mainnet.Sui]
+source = { git = "https://github.com/MystenLabs/sui.git", subdir = 'crates\sui-framework\packages\sui-framework', rev = "2177079a531428cdd05fc726d1fe539ea82ca34c" }
+use_environment = "mainnet"
+manifest_digest = "CD547CB1ACCE0880C835DAED2D8FFCB91D56C833AE5240D3AA5B918398263195"
+deps = { MoveStdlib = "MoveStdlib" }
+
+[pinned.mainnet.cetusclmm]
+source = { git = "https://github.com/CetusProtocol/cetus-clmm-interface.git", subdir = 'sui\cetus_clmm', rev = "cdc396e86b6a5a36e3961facf27e33d192a318cb" }
+use_environment = "mainnet"
+manifest_digest = "80C36329693A915DCB2833E5B20AC6DC52D1C6434C21245CB7FB70B39D2956FA"
+deps = { integer_mate = "IntegerMate", move_stl = "MoveSTL", std = "MoveStdlib", sui = "Sui" }
+
+[pinned.mainnet.notyeti]
+source = { local = '..\notyeti' }
+use_environment = "mainnet"
+manifest_digest = "E41BBD67BE8940D26C79D78B028477EF5B33BA217A1282C78ACB344CF8A5ECF6"
+deps = { std = "MoveStdlib", sui = "Sui" }
+
+[pinned.mainnet.notyeti_cetus]
+source = { root = true }
+use_environment = "mainnet"
+manifest_digest = "751C56B7DF48088EA4240821FFEBE657302C1D5C92CEF734AA24896315C91D3E"
+deps = { cetus = "cetusclmm", notyeti = "notyeti", std = "MoveStdlib", sui = "Sui" }
+
 [pinned.testnet.CetusClmm]
 source = { git = "https://github.com/CetusProtocol/cetus-clmm-interface.git", subdir = 'sui\cetus_clmm', rev = "8e6c00a253417b4cc0805ac185e09aca38c15eb6" }
 use_environment = "testnet"

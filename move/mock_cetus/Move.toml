@@ -1,0 +1,5 @@
+# Used only by the adapter's tests. Never published.
+[package]
+name = "mock_cetus"
+edition = "2024"
+license = "MIT"

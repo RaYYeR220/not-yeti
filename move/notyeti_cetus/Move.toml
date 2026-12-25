@@ -10,3 +10,11 @@ cetus = { git = "https://github.com/CetusProtocol/cetus-clmm-interface.git", sub
 # Cetus runs a different package on testnet.
 [dep-replacements.testnet]
 cetus = { git = "https://github.com/CetusProtocol/cetus-clmm-interface.git", subdir = "sui/cetus_clmm", rev = "8e6c00a253417b4cc0805ac185e09aca38c15eb6", rename-from = "cetus_clmm" }
+
+# The adapter's tests run against a stand-in: `sui move test -e mock`.
+[environments]
+mock = "00000000"
+
+[dep-replacements.mock]
+cetus = { local = "../mock_cetus", rename-from = "mock_cetus", use-environment = "testnet" }
+notyeti = { local = "../notyeti", use-environment = "testnet" }
