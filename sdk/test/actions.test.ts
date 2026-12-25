@@ -51,6 +51,26 @@ test("picks the pool side from the market", () => {
   assert.deepEqual(a[0]![1], [...(b[0]![1] as string[])].reverse());
 });
 
+test("the core writes the order, the adapter only carries it", () => {
+  const trade = { igloo: id(30), market, amount: 5n, minOut: 1n };
+  const steps = (build: (tx: Transaction) => void) => { const tx = new Transaction(); build(tx); return calls(tx); };
+  assert.deepEqual(steps((tx) => act.buy(tx, trade)), ["igloo::as_owner", "igloo::buy_order", "cetus_adapter::buy_a"]);
+  assert.deepEqual(steps((tx) => act.sell(tx, { ...trade, cap: id(31) })), ["igloo::as_agent", "igloo::sell_order", "cetus_adapter::sell_a"]);
+  assert.deepEqual(steps((tx) => act.thaw(tx, { ...trade, block: id(41) })), ["igloo::thaw_order", "cetus_adapter::buy_a"]);
+  // The adapter sees the order and the pool, never an amount or a price.
+  const tx = new Transaction();
+  act.buy(tx, trade);
+  const { commands, inputs } = tx.getData();
+  const plain = commands.at(-1)!.MoveCall!.arguments.filter((a) => a.$kind === "Input" && inputs[a.Input]!.$kind === "Pure");
+  assert.deepEqual(plain, []);
+});
+
+test("brings in coins sent to the igloo's address", () => {
+  const tx = new Transaction();
+  act.collect(tx, { igloo: id(30), quoteType: play, coinType: snow, coins: [id(50), id(51)], balance: 7n });
+  assert.deepEqual(calls(tx), ["igloo::receive_coin", "igloo::receive_coin", "igloo::receive_funds"]);
+});
+
 test("dealing a game is the last call, as Random requires", () => {
   const tx = new Transaction();
   act.startGame(tx, act.freeze(tx, { igloo: id(30), market, amount: 5n }));

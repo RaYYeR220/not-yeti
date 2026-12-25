@@ -7,6 +7,7 @@ import type { Rules } from "./rules.ts";
 
 type Obj = string | TransactionObjectArgument;
 type IdArg = string | TransactionArgument;
+interface Trade { igloo: string; market: Market; amount: bigint; minOut: bigint; cap?: string }
 
 /**
  * Adds Not Yeti calls to a transaction. Nothing here signs or sends: you get a
@@ -62,15 +63,21 @@ export class Actions {
     return tx.moveCall({ target: `${this.d.tap.package}::play::drip`, arguments: [tx.object(this.d.tap.object)] });
   }
 
+  /**
+   * Brings in money that was sent to the igloo's address instead of deposited:
+   * whole coins by id, and `balance` from the address balance.
+   */
+  collect(tx: Transaction, o: { igloo: string; quoteType: string; coinType: string; coins?: string[]; balance?: bigint }) {
+    const types = [o.quoteType, o.coinType];
+    for (const coin of o.coins ?? []) this.igloo(tx, "receive_coin", types, o.igloo, [tx.object(coin)]);
+    if (o.balance) this.igloo(tx, "receive_funds", types, o.igloo, [tx.pure.u64(o.balance)]);
+  }
+
   // Trading. `cap` trades as an agent; without it the sender must be the owner.
 
-  buy(tx: Transaction, o: { igloo: string; market: Market; amount: bigint; minOut: bigint; cap?: string }) {
-    this.swap(tx, "buy", o);
-  }
+  buy(tx: Transaction, o: Trade) { this.swap(tx, "buy", o, this.order(tx, "buy", o)); }
 
-  sell(tx: Transaction, o: { igloo: string; market: Market; amount: bigint; minOut: bigint; cap?: string }) {
-    this.swap(tx, "sell", o);
-  }
+  sell(tx: Transaction, o: Trade) { this.swap(tx, "sell", o, this.order(tx, "sell", o)); }
 
   /** Freezes a hot buy and returns the id of its ice block. */
   freeze(tx: Transaction, o: { igloo: string; market: Market; amount: bigint; cap?: string }): TransactionArgument {
@@ -90,15 +97,8 @@ export class Actions {
 
   /** Confirms a thawed buy at a fresh price. */
   thaw(tx: Transaction, o: { igloo: string; market: Market; block: string; minOut: bigint }) {
-    const { market: m } = o;
-    tx.moveCall({
-      target: `${this.d.adapter}::cetus_adapter::thaw_${m.baseIsA ? "a" : "b"}`,
-      typeArguments: pair(m),
-      arguments: [
-        tx.object(o.igloo), tx.object(this.d.registry), tx.pure.id(o.block),
-        tx.object(this.d.cetusConfig), tx.object(m.pool), tx.pure.u64(o.minOut), tx.object.clock(),
-      ],
-    });
+    const { quote, base } = o.market;
+    this.swap(tx, "buy", o, this.igloo(tx, "thaw_order", [quote.type, base.type], o.igloo, [tx.pure.id(o.block), tx.pure.u64(o.minOut)]));
   }
 
   // Proof of Chill
@@ -172,7 +172,7 @@ export class Actions {
     this.igloo(tx, "remove_backup", [o.quoteType], o.igloo, []);
   }
 
-  /** Gives `to` the right to trade up to `budget`, under the same rules. */
+  /** Gives `to` the right to spend up to `budget` and to sell what it bought, under the same rules. */
   issueCap(tx: Transaction, o: { igloo: string; quoteType: string; budget: bigint; to: string }) {
     const cap = this.igloo(tx, "issue_trade_cap", [o.quoteType], o.igloo, [tx.pure.u64(o.budget)]);
     tx.transferObjects([cap], o.to);
@@ -211,18 +211,22 @@ export class Actions {
       : this.igloo(tx, "as_owner", [quoteType], igloo, []);
   }
 
-  private swap(
-    tx: Transaction, side: "buy" | "sell",
-    o: { igloo: string; market: Market; amount: bigint; minOut: bigint; cap?: string },
-  ) {
+  /** The signed terms. The core writes them down, so no exchange adapter can change them. */
+  private order(tx: Transaction, side: "buy" | "sell", o: Trade): TransactionArgument {
+    const { quote, base, pool } = o.market;
+    return this.igloo(tx, `${side}_order`, [quote.type, base.type], o.igloo, [
+      this.access(tx, o.igloo, quote.type, o.cap), tx.pure.id(pool), tx.pure.u64(o.amount), tx.pure.u64(o.minOut),
+    ]);
+  }
+
+  private swap(tx: Transaction, side: "buy" | "sell", o: { igloo: string; market: Market }, order: TransactionArgument) {
     const { market: m } = o;
     tx.moveCall({
       target: `${this.d.adapter}::cetus_adapter::${side}_${m.baseIsA ? "a" : "b"}`,
       typeArguments: pair(m),
       arguments: [
-        tx.object(o.igloo), tx.object(this.d.registry), this.access(tx, o.igloo, m.quote.type, o.cap),
-        tx.object(this.d.cetusConfig), tx.object(m.pool),
-        tx.pure.u64(o.amount), tx.pure.u64(o.minOut), tx.object.clock(),
+        tx.object(o.igloo), tx.object(this.d.registry), order,
+        tx.object(this.d.cetusConfig), tx.object(m.pool), tx.object.clock(),
       ],
     });
   }

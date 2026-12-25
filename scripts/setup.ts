@@ -1,6 +1,7 @@
 /**
- * Prepares a freshly published testnet deployment: approves the Cetus adapter,
- * opens a PLAY/SNOW pool, locks the diary package for good, stores the ice boards, and writes deployments/testnet.json.
+ * Prepares a freshly published testnet deployment: approves the Cetus adapter
+ * and locks its code, opens a PLAY/SNOW pool, locks the diary package for good, stores the
+ * ice boards, and writes deployments/testnet.json.
  *
  *   LOFI=0x… node scripts/setup.ts core.json adapter.json playground.json diary.json
  *
@@ -76,6 +77,7 @@ tx = new Transaction();
 const admins = (fn: string, args: Parameters<Transaction["moveCall"]>[0]["arguments"], types: string[] = []) =>
   tx.moveCall({ target: `${core.id}::${fn}`, typeArguments: types, arguments: args! });
 admins("registry::add_adapter", [tx.object(cap), tx.object(registry)], [`${adapter.id}::cetus_adapter::Cetus`]);
+admins("registry::allow_quote", [tx.object(cap), tx.object(registry)], [PLAY]);
 admins("registry::list_pool", [tx.object(cap), tx.object(registry), tx.pure.id(pool)]);
 for (const [type, max] of [[PLAY, 1_000_000n * UNIT], [SNOW, 1_000_000_000n * UNIT]] as const) {
   admins("registry::set_deposit_cap", [tx.object(cap), tx.object(registry), tx.pure.u64(max)], [type]);
@@ -86,6 +88,8 @@ for (const l of levels) {
     tx.object(cap), tx.object(book), tx.pure.u64(l.walls), tx.pure.u8(l.start), tx.pure.u8(l.exit), tx.pure.vector("u8", l.solution),
   ]);
 }
+// The adapter may follow Cetus to a new version, but its own code can never change.
+tx.moveCall({ target: "0x2::package::only_dep_upgrades", arguments: [tx.object(adapter.made("::package::UpgradeCap"))] });
 // Whoever can upgrade the diary could let themselves read it. So nobody can.
 tx.moveCall({ target: "0x2::package::make_immutable", arguments: [tx.object(diary.made("::package::UpgradeCap"))] });
 // Handed over as a party object: one owner, but the network orders its uses, so

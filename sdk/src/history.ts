@@ -11,9 +11,9 @@ const Rules = bcs.struct("Rules", { rebuy_window_ms: u64, calm_buys: u64, oversi
 const EVENTS = {
   Opened: bcs.struct("Opened", { igloo: id, owner: id, quote: coin }),
   Deposited: bcs.struct("Deposited", { igloo: id, coin, amount: u64 }),
-  Bought: bcs.struct("Bought", { igloo: id, coin, spent: u64, received: u64, block: bcs.option(id), by_agent: bool }),
-  Sold: bcs.struct("Sold", { igloo: id, coin, sold: u64, received: u64, at_a_loss: bool }),
-  Frozen: bcs.struct("Frozen", { igloo: id, block: id, coin, pool: id, amount: u64, flags: bcs.u8(), thaw_at: u64 }),
+  Bought: bcs.struct("Bought", { igloo: id, coin, spent: u64, received: u64, block: bcs.option(id), agent: bcs.option(id) }),
+  Sold: bcs.struct("Sold", { igloo: id, coin, sold: u64, received: u64, at_a_loss: bool, agent: bcs.option(id) }),
+  Frozen: bcs.struct("Frozen", { igloo: id, block: id, coin, pool: id, amount: u64, flags: bcs.u8(), thaw_at: u64, agent: bcs.option(id) }),
   Hurried: bcs.struct("Hurried", { igloo: id, block: id, thaw_at: u64 }),
   LofiAdded: bcs.struct("LofiAdded", { igloo: id, block: id, added_ms: u64, thaw_at: u64 }),
   Cancelled: bcs.struct("Cancelled", { igloo: id, block: id, coin, amount: u64 }),
@@ -22,6 +22,12 @@ const EVENTS = {
   ExitCancelled: bcs.struct("ExitCancelled", { igloo: id, exit: id }),
   RulesChanged: bcs.struct("RulesChanged", { igloo: id, rules: Rules }),
   RulesQueued: bcs.struct("RulesQueued", { igloo: id, rules: Rules, ready_at: u64 }),
+  BackupChanged: bcs.struct("BackupChanged", { igloo: id, backup: bcs.option(id) }),
+  BackupQueued: bcs.struct("BackupQueued", { igloo: id, backup: id, ready_at: u64 }),
+  PoolAdded: bcs.struct("PoolAdded", { igloo: id, pool: id, opens_at: u64 }),
+  PoolRemoved: bcs.struct("PoolRemoved", { igloo: id, pool: id }),
+  AgentHired: bcs.struct("AgentHired", { igloo: id, agent: id, budget: u64 }),
+  AgentRevoked: bcs.struct("AgentRevoked", { igloo: id, agent: id }),
 };
 type Events = typeof EVENTS;
 export type IglooEvent = { [K in keyof Events]: { kind: K } & Events[K]["$inferType"] }[keyof Events];

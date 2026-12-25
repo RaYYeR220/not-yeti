@@ -41,7 +41,7 @@ export function createServer(c: AgentConfig): McpServer {
     const mine = new Set(objects.map((o) => o.objectId));
     const agent = state.agents.find((a) => mine.has(a.cap));
     if (!agent) throw new Error("The owner hasn't given this agent a trading permission, or took it back");
-    return { state, cap: agent.cap, left: agent.budgetLeft };
+    return { state, cap: agent.cap, left: agent.budgetLeft, bought: agent.coins };
   }
 
   const server = new McpServer({ name: "not-yeti", version: "0.1.0" });
@@ -63,9 +63,11 @@ export function createServer(c: AgentConfig): McpServer {
   const amount = z.string().describe("A plain number, like 12.5");
 
   tool("look", "See the igloo: balances, the owner's rules, frozen buys and how much this agent may still spend.", {}, true, async () => {
-    const [{ state, left }, now] = await Promise.all([permission(), reads.now()]);
+    const [{ state, left, bought }, now] = await Promise.all([permission(), reads.now()]);
     const balance = [quoteCoin, ...c.deployment.markets.map((m) => m.base)]
       .map((x) => `${formatAmount(state.funds[act.typeOf(x)] ?? 0n, x.decimals)} ${x.symbol}`).join(", ");
+    const mine = c.deployment.markets.filter((m) => bought[act.typeOf(m.base)])
+      .map((m) => `${formatAmount(bought[act.typeOf(m.base)]!, m.base.decimals)} ${m.base.symbol}`).join(", ");
     const r = state.rules;
     const ice = state.ice.map((b) => {
       const m = act.market(b.coinType);
@@ -74,7 +76,7 @@ export function createServer(c: AgentConfig): McpServer {
     });
     return [
       `Balances: ${balance}`,
-      `This agent may still spend ${formatAmount(left, quoteCoin.decimals)} ${quoteCoin.symbol}.`,
+      `This agent may still spend ${formatAmount(left, quoteCoin.decimals)} ${quoteCoin.symbol}, and sell only what it bought: ${mine || "nothing yet"}.`,
       `A buy is frozen for ${r.freezeMs / 60_000} min if the coin was sold at a loss in the last ${r.rebuyWindowMs / 60_000} min, ` +
         `if it would be buy number ${r.calmBuys + 1} or later within an hour, or if it's over ${r.oversizePct / 100}x the usual size.`,
       ice.length ? `Frozen buys:\n${ice.join("\n")}` : "Nothing is frozen.",
@@ -92,7 +94,7 @@ export function createServer(c: AgentConfig): McpServer {
         (q.reasons.length ? `The rules would stop this buy: ${why(q.reasons)}. It can only be frozen.` : "The rules allow it.");
     });
 
-  tool("trade", "Buy or sell from the igloo right now. If the owner's rules are broken the contract refuses, and a buy can be frozen instead.",
+  tool("trade", "Buy from the igloo right now, or sell what this agent bought. If the owner's rules are broken the contract refuses, and a buy can be frozen instead.",
     {
       side: z.enum(["buy", "sell"]), coin, amount,
       maxSlippagePct: z.number().min(0.1).max(10).default(1).describe("Refuse if the price gets worse than this"),

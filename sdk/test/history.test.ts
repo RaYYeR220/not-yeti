@@ -18,15 +18,16 @@ const coin = market.base.type.slice(2);
 
 const Frozen = bcs.struct("Frozen", {
   igloo: bcs.Address, block: bcs.Address, coin: bcs.string(), pool: bcs.Address, amount: bcs.u64(), flags: bcs.u8(), thaw_at: bcs.u64(),
+  agent: bcs.option(bcs.Address),
 });
 const Cancelled = bcs.struct("Cancelled", { igloo: bcs.Address, block: bcs.Address, coin: bcs.string(), amount: bcs.u64() });
 const Bought = bcs.struct("Bought", {
-  igloo: bcs.Address, coin: bcs.string(), spent: bcs.u64(), received: bcs.u64(), block: bcs.option(bcs.Address), by_agent: bcs.bool(),
+  igloo: bcs.Address, coin: bcs.string(), spent: bcs.u64(), received: bcs.u64(), block: bcs.option(bcs.Address), agent: bcs.option(bcs.Address),
 });
 
-const freeze = (block: number, igloo = IGLOO) => ["Frozen", Frozen.serialize({ igloo, block: addr(block), coin, pool: POOL, amount: 100n, flags: 1, thaw_at: 0n })] as const;
+const freeze = (block: number, igloo = IGLOO) => ["Frozen", Frozen.serialize({ igloo, block: addr(block), coin, pool: POOL, amount: 100n, flags: 1, thaw_at: 0n, agent: null })] as const;
 const cancel = (block: number) => ["Cancelled", Cancelled.serialize({ igloo: IGLOO, block: addr(block), coin, amount: 100n })] as const;
-const buy = (block: number | null) => ["Bought", Bought.serialize({ igloo: IGLOO, coin, spent: 100n, received: 90n, block: block === null ? null : addr(block), by_agent: false })] as const;
+const buy = (block: number | null) => ["Bought", Bought.serialize({ igloo: IGLOO, coin, spent: 100n, received: 90n, block: block === null ? null : addr(block), agent: null })] as const;
 
 /** One transaction per checkpoint, starting at 1. The pool's price is set per checkpoint, 0 is now. */
 function chain(txs: (readonly [string, { toBytes(): Uint8Array }])[][], price: Record<number, number>, pageSize = 50) {

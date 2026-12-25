@@ -53,13 +53,14 @@ async function call(tool: string, input: Record<string, unknown>, want: RegExp, 
   log.push({ tool, input, refused, answer });
 }
 assert.deepEqual((await mcp.listTools()).tools.map((t) => t.name), ["look", "quote", "trade", "freeze"]);
-await call("look", {}, /1000 PLAY.*may still spend 250 PLAY/s);
+await call("look", {}, /1000 PLAY.*may still spend 250 PLAY.*nothing yet/s);
 await call("trade", { side: "buy", coin: "SNOW", amount: "100" }, /^Done/);
 await call("quote", { side: "buy", coin: "SNOW", amount: "50" }, /would stop this buy/);
 await call("trade", { side: "buy", coin: "SNOW", amount: "50" }, /^Not yeti/, true);
 await call("freeze", { coin: "SNOW", amount: "50" }, /^Frozen for 10 min/);
 await call("freeze", { coin: "SNOW", amount: "101" }, /above the agent's budget/, true);
 await call("trade", { side: "sell", coin: "SNOW", amount: "1000" }, /^Done/);
+await call("trade", { side: "sell", coin: "SNOW", amount: "150000" }, /only sell what it bought/, true);
 await call("look", {}, /may still spend 100 PLAY.*50 PLAY into SNOW, 10 min left/s);
 // The owner changes their mind about the agent.
 const { cap } = (await new Reads(client, act).igloo(owner.toSuiAddress(), quoteType))!.agents[0]!;

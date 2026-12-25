@@ -16,6 +16,12 @@ const RulesBcs = bcs.struct("Rules", {
 const ClockBcs = bcs.struct("Clock", { id: bcs.Address, timestamp_ms: bcs.u64() });
 const Bag = bcs.struct("Bag", { id: bcs.Address, size: bcs.u64() });
 const IdToU64 = bcs.vector(bcs.struct("Entry", { key: bcs.Address, value: bcs.u64() }));
+const Agents = bcs.vector(bcs.struct("Entry", {
+  key: bcs.Address,
+  value: bcs.struct("Agent", {
+    budget: bcs.u64(), coins: bcs.vector(bcs.struct("Entry", { key: bcs.string(), value: bcs.u64() })),
+  }),
+}));
 const IglooBcs = bcs.struct("Igloo", {
   id: bcs.Address,
   owner: bcs.Address,
@@ -29,16 +35,17 @@ const IglooBcs = bcs.struct("Igloo", {
   buys: bcs.vector(bcs.struct("BuyMark", { at: bcs.u64(), size: bcs.u64() })),
   ice: Bag,
   exits: Bag,
-  agents: IdToU64,
+  agents: Agents,
+  trading: bcs.bool(),
   tally: bcs.struct("Tally", {
     calm_buys: bcs.u64(), frozen: bcs.u64(), cancelled: bcs.u64(), confirmed: bcs.u64(), sells: bcs.u64(),
   }),
 });
 const IceBcs = bcs.struct("IceBlock", {
-  id: bcs.Address, coin: bcs.string(), pool: bcs.Address, funds: bcs.u64(), flags: bcs.u8(),
+  id: bcs.Address, coin: bcs.string(), pool: bcs.Address, funds: bcs.u64(), agent: bcs.option(bcs.Address), flags: bcs.u8(),
   frozen_at: bcs.u64(), thaw_at: bcs.u64(), lofi_added_ms: bcs.u64(), chilled: bcs.bool(),
 });
-const ExitBcs = bcs.struct("Exit", { id: bcs.Address, by: bcs.Address, funds: bcs.u64(), ready_at: bcs.u64() });
+const ExitBcs = bcs.struct("Exit", { id: bcs.Address, by: bcs.Address, funds: bcs.u64(), ready_at: bcs.u64(), tracked: bcs.u64(), cost: bcs.u64() });
 const PositionBcs = bcs.struct("Position", { tracked: bcs.u64(), cost: bcs.u64(), last_loss_at: bcs.option(bcs.u64()) });
 const SessionBcs = bcs.struct("Session", {
   id: bcs.Address, player: bcs.Address, boards: bcs.vector(bcs.u64()), block: bcs.option(bcs.Address), started_at: bcs.u64(),
@@ -54,6 +61,8 @@ export interface IceBlock {
   /** After this moment the buy can only be cancelled. */
   confirmBy: number;
   lofiAddedMs: number; chilled: boolean;
+  /** The trading permission it was frozen with, if a bot did it. */
+  agent: string | null;
 }
 export interface PendingExit { id: string; coinType: string; amount: bigint; by: string; readyAt: number }
 export interface Position { tracked: bigint; cost: bigint; lastLossAt: number | null }
@@ -66,7 +75,8 @@ export interface IglooState {
   positions: Record<string, Position>;
   buys: { at: number; size: bigint }[];
   ice: IceBlock[]; exits: PendingExit[];
-  agents: { cap: string; budgetLeft: bigint }[];
+  /** Bots: what each may still spend, and how much of the coins it bought it may still sell. */
+  agents: { cap: string; budgetLeft: bigint; coins: Record<string, bigint> }[];
   tally: { calmBuys: number; frozen: number; cancelled: number; confirmed: number; sells: number };
 }
 export interface Session { id: string; player: string; boards: number[]; block: string | null; startedAt: number }
@@ -114,11 +124,26 @@ export class Reads {
         const e = ExitBcs.parse(f.value.bcs);
         return { id: e.id, coinType: innerType(f.valueType), amount: BigInt(e.funds), by: e.by, readyAt: Number(e.ready_at) };
       }).sort((a, b) => a.readyAt - b.readyAt),
-      agents: raw.agents.map((a) => ({ cap: a.key, budgetLeft: BigInt(a.value) })),
+      agents: raw.agents.map((a) => ({
+        cap: a.key, budgetLeft: BigInt(a.value.budget),
+        coins: Object.fromEntries(a.value.coins.map((c) => [normalizeStructTag(c.key), BigInt(c.value)])),
+      })),
       tally: {
         calmBuys: Number(raw.tally.calm_buys), frozen: Number(raw.tally.frozen), cancelled: Number(raw.tally.cancelled),
         confirmed: Number(raw.tally.confirmed), sells: Number(raw.tally.sells),
       },
+    };
+  }
+
+  /** Money of one coin that was sent to the igloo's address and isn't in the igloo yet. */
+  async sent(igloo: string, coinType: string): Promise<{ total: bigint; coins: string[]; balance: bigint }> {
+    const [{ balance }, { objects }] = await Promise.all([
+      this.client.core.getBalance({ owner: igloo, coinType }),
+      this.client.core.listCoins({ owner: igloo, coinType }),
+    ]);
+    const inBalance = BigInt(balance.addressBalance);
+    return {
+      total: objects.reduce((sum, c) => sum + BigInt(c.balance), inBalance), coins: objects.map((c) => c.objectId), balance: inBalance,
     };
   }
 
@@ -209,7 +234,7 @@ const toRules = (r: typeof RulesBcs.$inferType): Rules => ({
 const toIce = (b: typeof IceBcs.$inferType): IceBlock => ({
   id: b.id, coinType: normalizeStructTag(b.coin), pool: b.pool, amount: BigInt(b.funds), reasons: reasons(b.flags),
   frozenAt: Number(b.frozen_at), thawAt: Number(b.thaw_at), confirmBy: Number(b.thaw_at) + CONFIRM_WINDOW_MS,
-  lofiAddedMs: Number(b.lofi_added_ms), chilled: b.chilled,
+  lofiAddedMs: Number(b.lofi_added_ms), chilled: b.chilled, agent: b.agent,
 });
 
 /** `Balance<T>`, `Exit<T>`, `FundsKey<T>` and wrappers around them: gives `T`. */

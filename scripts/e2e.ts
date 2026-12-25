@@ -176,11 +176,19 @@ async function standFirm() {
   const cap = (await k.state()).agents[0]!.cap;
   await k.run("the bot makes a calm buy", (tx) => act.buy(tx, { igloo, market, amount, minOut: 1n, cap }), bot);
   assert.deepEqual((await k.buyQuote()).reasons, ["churn"]);
+  let state = await k.state();
+  assert.equal(state.agents[0]!.budgetLeft, 150n * UNIT);
+  assert.equal(state.agents[0]!.coins[coinType], state.funds[coinType]);
+  await k.refused("the bot sells more than it bought", "ENotItsCoins", (tx) =>
+    act.sell(tx, { igloo, market, amount: state.funds[coinType]! + 1n, minOut: 1n, cap }), bot);
   await k.refused("the bot buys again right away", "EHotTrade", (tx) => act.buy(tx, { igloo, market, amount, minOut: 1n, cap }), bot);
   await k.refused("the bot goes over its budget", "EOverBudget", (tx) =>
     void act.freeze(tx, { igloo, market, amount: 200n * UNIT, cap }), bot);
   await k.run("the bot's hot buy is frozen", (tx) => void act.freeze(tx, { igloo, market, amount, cap }), bot);
-  const block = (await k.state()).ice[0]!;
+  state = await k.state();
+  const block = state.ice[0]!;
+  assert.equal(block.agent, cap);
+  assert.equal(state.agents[0]!.budgetLeft, 50n * UNIT);
   await k.refused("the bot tries to withdraw", "ENotAllowed", (tx) =>
     act.requestExit(tx, { igloo, quoteType, coinType: quoteType, amount }), bot);
   await k.run("take the bot's permission back", (tx) => act.revokeCap(tx, { igloo, quoteType, cap }));
