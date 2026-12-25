@@ -1,0 +1,12 @@
+{
+  "name": "not-yeti",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "workspaces": ["sdk"],
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "levels": "node scripts/make-levels.ts",
+    "test:sdk": "npm test -w sdk"
+  }
+}

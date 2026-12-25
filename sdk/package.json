@@ -1,0 +1,12 @@
+{
+  "name": "notyeti",
+  "version": "0.1.0",
+  "description": "Trade on Sui with a cool head: build Not Yeti transactions from TypeScript.",
+  "type": "module",
+  "license": "MIT",
+  "main": "./src/index.ts",
+  "exports": { ".": "./src/index.ts", "./board": "./src/board.ts" },
+  "scripts": { "test": "node --test test/*.test.ts", "typecheck": "tsc --noEmit -p ." },
+  "peerDependencies": { "@mysten/sui": "^3.2.0" },
+  "devDependencies": { "@mysten/sui": "3.2.0", "@types/node": "^24.0.0", "typescript": "^5.9.0" }
+}

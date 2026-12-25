@@ -1,0 +1,99 @@
+/**
+ * Prepares a freshly published testnet deployment: approves the Cetus adapter,
+ * opens a PLAY/SNOW pool, stores the ice boards, and writes deployments/testnet.json.
+ *
+ *   node scripts/setup.ts core.json adapter.json playground.json
+ *
+ * The three files are what `sui client publish --json` printed.
+ */
+import { readFileSync, writeFileSync } from "node:fs";
+import { Transaction } from "@mysten/sui/transactions";
+import type { Deployment } from "../sdk/src/index.ts";
+import { adminKey, client, deploymentFile, network, send } from "./env.ts";
+
+if (network !== "testnet") throw new Error("The playground lives on testnet only");
+const CETUS = {
+  package: "0xc0f2d7c939fd55820b9107360e22e1f00f7e414482e17c52c7f67eee6f49b196",
+  config: "0x9774e359588ead122af1c7e7f64e14ade261cfeecdb5d0eb4a5b3b4c8ab8bd3e",
+  pools: "0x50eb61dd5928cec5ea04711a2e9b72e5237e79e9fbcd2ce3d5469dc8708e0ee2",
+};
+const TICK_SPACING = 200; // the 1% fee tier
+const UNIT = 1_000_000_000n;
+const POOL_PLAY = 20_000n * UNIT, POOL_SNOW = 20_000_000n * UNIT; // 0.001 PLAY each
+
+interface Change { type: string; packageId?: string; objectType?: string; objectId?: string }
+const published = (file: string) => {
+  const text = readFileSync(file, "utf8");
+  const changes: Change[] = JSON.parse(text.slice(text.indexOf("{"))).objectChanges;
+  const id = changes.find((c) => c.type === "published")!.packageId!;
+  const made = (type: string) => {
+    const hit = changes.find((c) => c.type === "created" && c.objectType?.endsWith(type));
+    if (!hit) throw new Error(`${type} not found in ${file}`);
+    return hit.objectId!;
+  };
+  return { id, made };
+};
+
+const [coreFile, adapterFile, playFile] = process.argv.slice(2);
+if (!coreFile || !adapterFile || !playFile) throw new Error("Usage: setup.ts core.json adapter.json playground.json");
+const core = published(coreFile), adapter = published(adapterFile), play = published(playFile);
+const admin = adminKey();
+const me = admin.toSuiAddress();
+const PLAY = `${play.id}::play::PLAY`, SNOW = `${play.id}::snow::SNOW`;
+const tap = play.made("::play::Tap");
+const registry = core.made("::registry::Registry"), book = core.made("::chill::LevelBook");
+const cap = core.made("::registry::AdminCap");
+
+// 1. The pool. Cetus wants the coin whose type name sorts higher as coin A: SNOW > PLAY.
+let tx = new Transaction();
+const purse = tx.moveCall({ target: `${play.id}::play::drip`, arguments: [tx.object(tap)] });
+for (let i = 1n; i < POOL_PLAY / (1_000n * UNIT) + 1n; i++) {
+  tx.mergeCoins(purse, [tx.moveCall({ target: `${play.id}::play::drip`, arguments: [tx.object(tap)] })]);
+}
+const [low, high] = tx.moveCall({ target: `${CETUS.package}::pool_creator::full_range_tick_range`, arguments: [tx.pure.u32(TICK_SPACING)] });
+const sqrtPrice = BigInt(Math.floor(Math.sqrt(0.001) * 2 ** 32)) << 32n;
+const [position, restSnow, restPlay] = tx.moveCall({
+  target: `${CETUS.package}::pool_creator::create_pool_v2`,
+  typeArguments: [SNOW, PLAY],
+  arguments: [
+    tx.object(CETUS.config), tx.object(CETUS.pools), tx.pure.u32(TICK_SPACING), tx.pure.u128(sqrtPrice), tx.pure.string(""),
+    low!, high!, tx.coin({ type: SNOW, balance: POOL_SNOW }), purse,
+    tx.object(play.made("CoinMetadata<" + SNOW + ">")), tx.object(play.made("CoinMetadata<" + PLAY + ">")),
+    tx.pure.bool(true), tx.object.clock(),
+  ],
+});
+tx.transferObjects([position!, restSnow!, restPlay!], me);
+const made = await send(admin, tx);
+const pool = Object.entries(made.objectTypes!).find(([, t]) => /::pool::Pool</.test(t))![0];
+console.log(`pool      ${pool}`);
+
+// 2. Permissions and boards.
+tx = new Transaction();
+const admins = (fn: string, args: Parameters<Transaction["moveCall"]>[0]["arguments"], types: string[] = []) =>
+  tx.moveCall({ target: `${core.id}::${fn}`, typeArguments: types, arguments: args! });
+admins("registry::add_adapter", [tx.object(cap), tx.object(registry)], [`${adapter.id}::cetus_adapter::Cetus`]);
+admins("registry::list_pool", [tx.object(cap), tx.object(registry), tx.pure.id(pool)]);
+for (const [type, max] of [[PLAY, 1_000_000n * UNIT], [SNOW, 1_000_000_000n * UNIT]] as const) {
+  admins("registry::set_deposit_cap", [tx.object(cap), tx.object(registry), tx.pure.u64(max)], [type]);
+}
+const levels = JSON.parse(readFileSync(new URL("../data/levels.json", import.meta.url), "utf8"));
+for (const l of levels) {
+  admins("chill::add_level", [
+    tx.object(cap), tx.object(book), tx.pure.u64(l.walls), tx.pure.u8(l.start), tx.pure.u8(l.exit), tx.pure.vector("u8", l.solution),
+  ]);
+}
+await send(admin, tx);
+console.log(`boards    ${levels.length}`);
+
+const out: Deployment = {
+  network, core: core.id, adapter: adapter.id, registry, levelBook: book,
+  cetus: CETUS.package, cetusConfig: CETUS.config,
+  markets: [{
+    pool, baseIsA: true,
+    quote: { type: PLAY, symbol: "PLAY", decimals: 9 },
+    base: { type: SNOW, symbol: "SNOW", decimals: 9 },
+  }],
+  tap: { package: play.id, object: tap },
+};
+writeFileSync(deploymentFile, JSON.stringify(out, null, 2) + "\n");
+console.log(`written   ${deploymentFile}`);
