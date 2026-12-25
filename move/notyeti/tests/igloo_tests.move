@@ -774,6 +774,7 @@ fun an_agent_cannot_confirm_a_frozen_buy() {
 #[test, expected_failure(abort_code = igloo::EWrongIgloo)]
 fun a_permission_only_fits_its_own_igloo() {
     let mut w = world::new();
+    w.as_user(world::thief());
     let (igloo, reg, _, _, clock, ctx) = w.parts();
     let other = igloo::open<QUOTE>(reg, rules::default(), option::none(), ctx);
     let access = other.as_owner(ctx);
@@ -781,5 +782,25 @@ fun a_permission_only_fits_its_own_igloo() {
     let (_paid, _ticket) = igloo.begin_buy<_, MEME, _>(
         world::dex(), reg, &access, world::pool(), 100, 1, clock,
     );
+    abort
+}
+
+// === One igloo per person and coin ===
+
+#[test]
+fun an_igloo_lives_at_the_address_its_owner_implies() {
+    let mut w = world::new();
+    let (igloo, reg, _, _, _, _) = w.parts();
+    assert_eq!(object::id_address(igloo), igloo::address_of<QUOTE>(reg, world::owner()));
+    assert!(igloo::address_of<QUOTE>(reg, world::owner()) != igloo::address_of<MEME>(reg, world::owner()));
+    assert!(igloo::address_of<QUOTE>(reg, world::owner()) != igloo::address_of<QUOTE>(reg, world::thief()));
+    w.end();
+}
+
+#[test, expected_failure(abort_code = igloo::EAlreadyOpen)]
+fun nobody_gets_a_second_igloo_with_softer_rules() {
+    let mut w = world::new();
+    let (_, reg, _, _, _, ctx) = w.parts();
+    igloo::open<QUOTE>(reg, rules::default(), option::none(), ctx).share();
     abort
 }

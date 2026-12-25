@@ -103,5 +103,9 @@ public fun is_active_lofi(reg: &Registry, cap: &LofiCap): bool {
     reg.lofi_cap == object::id(cap)
 }
 
+public(package) fun uid(reg: &Registry): &UID { &reg.id }
+
+public(package) fun uid_mut(reg: &mut Registry): &mut UID { &mut reg.id }
+
 #[test_only]
 public fun init_for_testing(ctx: &mut TxContext) { init(REGISTRY {}, ctx) }

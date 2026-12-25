@@ -47,7 +47,7 @@ public fun new_with(r: Rules): World {
     admin.set_deposit_cap<MEME>(&mut reg, 5_000);
     let mut clock = clock::create_for_testing(sc.ctx());
     clock.set_for_testing(1_000_000_000);
-    let mut igloo = igloo::open<QUOTE>(&reg, r, option::some(helper()), sc.ctx());
+    let mut igloo = igloo::open<QUOTE>(&mut reg, r, option::some(helper()), sc.ctx());
     let coin = coin::mint_for_testing<QUOTE>(1_000, sc.ctx());
     igloo.deposit(&reg, coin);
     igloo.share();

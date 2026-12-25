@@ -17,6 +17,7 @@ use sui::bag::{Self, Bag};
 use sui::balance::{Self, Balance};
 use sui::clock::Clock;
 use sui::coin::{Self, Coin};
+use sui::derived_object;
 use sui::event;
 use sui::object_bag::{Self, ObjectBag};
 use sui::object_table::{Self, ObjectTable};
@@ -34,6 +35,8 @@ const MAX_ICE: u64 = 8;
 const ENotOwner: vector<u8> = b"Only the igloo's owner can do this";
 #[error]
 const ENotAllowed: vector<u8> = b"Only the owner or the backup address can do this";
+#[error]
+const EAlreadyOpen: vector<u8> = b"You already have an igloo for this coin";
 #[error]
 const EWrongIgloo: vector<u8> = b"This permission belongs to another igloo";
 #[error]
@@ -164,6 +167,10 @@ public struct Tally has copy, drop, store {
 
 public struct FundsKey<phantom T> has copy, drop, store {}
 
+/// An igloo's address follows from its owner and quote coin, so anyone can find
+/// it without an indexer, and nobody can keep a second, rule-free one beside it.
+public struct IglooKey<phantom Q>(address) has copy, drop, store;
+
 // === Values that live inside one transaction ===
 
 public struct Access has drop { igloo: ID, agent: Option<ID> }
@@ -212,15 +219,17 @@ public struct RulesQueued has copy, drop { igloo: ID, rules: Rules, ready_at: u6
 // === Opening and money in ===
 
 public fun open<Q>(
-    reg: &Registry,
+    reg: &mut Registry,
     rules: Rules,
     backup: Option<address>,
     ctx: &mut TxContext,
 ): Igloo<Q> {
     // Aborts for a quote coin that has no beta limit yet.
     let _ = reg.deposit_cap<Q>();
+    let key = IglooKey<Q>(ctx.sender());
+    assert!(!derived_object::exists(reg.uid(), key), EAlreadyOpen);
     let igloo = Igloo<Q> {
-        id: object::new(ctx),
+        id: derived_object::claim(reg.uid_mut(), key),
         owner: ctx.sender(),
         backup,
         rules,
@@ -658,6 +667,11 @@ public fun position<Q, X>(igloo: &Igloo<Q>): (u64, u64) {
     if (!igloo.positions.contains(coin)) return (0, 0);
     let pos = &igloo.positions[coin];
     (pos.tracked, pos.cost)
+}
+
+/// The address an owner's igloo has, or will have once it is opened.
+public fun address_of<Q>(reg: &Registry, owner: address): address {
+    derived_object::derive_address(object::id(reg), IglooKey<Q>(owner))
 }
 
 public fun owner<Q>(igloo: &Igloo<Q>): address { igloo.owner }
