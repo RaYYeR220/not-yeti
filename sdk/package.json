@@ -5,7 +5,7 @@
   "type": "module",
   "license": "MIT",
   "main": "./src/index.ts",
-  "exports": { ".": "./src/index.ts", "./board": "./src/board.ts", "./diary": "./src/diary.ts" },
+  "exports": { ".": "./src/index.ts", "./board": "./src/board.ts", "./diary": "./src/diary.ts", "./history": "./src/history.ts" },
   "scripts": { "test": "node --test test/*.test.ts", "typecheck": "tsc --noEmit -p ." },
   "peerDependencies": { "@mysten/seal": "^2.0.6", "@mysten/sui": "^3.2.0" },
   "peerDependenciesMeta": { "@mysten/seal": { "optional": true } },
