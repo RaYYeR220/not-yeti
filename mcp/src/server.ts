@@ -2,9 +2,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { ClientWithCoreApi } from "@mysten/sui/client";
 import type { Signer } from "@mysten/sui/cryptography";
 import { Transaction } from "@mysten/sui/transactions";
-import { Actions, Reads, refusal, refusalFrom, type Deployment, type Market, type Reason } from "notyeti";
+import { Actions, formatAmount, parseAmount, Reads, refusal, refusalFrom, type Deployment, type Market, type Reason } from "notyeti";
 import { z } from "zod";
-import { formatAmount, parseAmount } from "./amount.ts";
 
 export interface AgentConfig {
   client: ClientWithCoreApi;

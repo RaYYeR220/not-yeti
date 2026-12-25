@@ -4,13 +4,21 @@
   "description": "Let an AI agent trade from your igloo, under the same rules as you.",
   "type": "module",
   "license": "MIT",
-  "bin": { "notyeti-mcp": "./src/main.ts" },
-  "scripts": { "start": "node src/main.ts", "test": "node --test test/*.test.ts", "typecheck": "tsc --noEmit -p ." },
+  "bin": {
+    "notyeti-mcp": "./src/main.ts"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "typecheck": "tsc --noEmit -p ."
+  },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.3",
     "@mysten/sui": "3.2.0",
     "notyeti": "*",
     "zod": "^4.6.7"
   },
-  "devDependencies": { "@types/node": "^24.0.0", "typescript": "^5.9.0" }
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
 }
