@@ -1,0 +1,12 @@
+[package]
+name = "notyeti_cetus"
+edition = "2024"
+license = "MIT"
+
+[dependencies]
+notyeti = { local = "../notyeti" }
+cetus = { git = "https://github.com/CetusProtocol/cetus-clmm-interface.git", subdir = "sui/cetus_clmm", rev = "cdc396e86b6a5a36e3961facf27e33d192a318cb", rename-from = "cetusclmm" }
+
+# Cetus runs a different package on testnet.
+[dep-replacements.testnet]
+cetus = { git = "https://github.com/CetusProtocol/cetus-clmm-interface.git", subdir = "sui/cetus_clmm", rev = "8e6c00a253417b4cc0805ac185e09aca38c15eb6", rename-from = "cetus_clmm" }
