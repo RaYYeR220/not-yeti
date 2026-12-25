@@ -39,6 +39,23 @@ export const isLoosening = (old: Rules, next: Rules): boolean =>
 export const REBUY = 1, CHURN = 2, OVERSIZE = 4;
 export type Reason = "rebuy" | "churn" | "oversize";
 
+const MIN_SAMPLES = 3;
+
+/** Which rules a buy of `amount` would break. Mirrors `rules::flags`. */
+export function flagsFor(
+  rules: Rules, o: { lossAgeMs: number | null; buysLastHour: number; recentSizes: readonly bigint[]; amount: bigint },
+): number {
+  let out = 0;
+  if (o.lossAgeMs !== null && o.lossAgeMs < rules.rebuyWindowMs) out |= REBUY;
+  if (o.buysLastHour >= rules.calmBuys) out |= CHURN;
+  const n = o.recentSizes.length;
+  if (n >= MIN_SAMPLES) {
+    const sum = o.recentSizes.reduce((a, b) => a + b, 0n);
+    if (o.amount * 100n * BigInt(n) > BigInt(rules.oversizePct) * sum) out |= OVERSIZE;
+  }
+  return out;
+}
+
 /** Turns the contract's bitmask into names. An empty list means the buy is calm. */
 export const reasons = (flags: number): Reason[] => {
   const out: Reason[] = [];
