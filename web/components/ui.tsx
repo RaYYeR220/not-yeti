@@ -1,6 +1,6 @@
 "use client";
 import { type ReactNode, useEffect, useRef } from "react";
-import { explorer } from "../lib/kit.ts";
+import { explorer } from "../lib/deployment.ts";
 import { Refusal } from "../lib/send.ts";
 
 /** What went wrong, in the contract's own words when it was the contract. */
