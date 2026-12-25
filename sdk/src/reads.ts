@@ -13,6 +13,7 @@ const RulesBcs = bcs.struct("Rules", {
   rebuy_window_ms: bcs.u64(), calm_buys: bcs.u64(), oversize_pct: bcs.u64(),
   freeze_ms: bcs.u64(), ai_max_ms: bcs.u64(), exit_delay_ms: bcs.u64(),
 });
+const ClockBcs = bcs.struct("Clock", { id: bcs.Address, timestamp_ms: bcs.u64() });
 const Bag = bcs.struct("Bag", { id: bcs.Address, size: bcs.u64() });
 const IdToU64 = bcs.vector(bcs.struct("Entry", { key: bcs.Address, value: bcs.u64() }));
 const IglooBcs = bcs.struct("Igloo", {
@@ -77,6 +78,12 @@ export class Reads {
   readonly client: ClientWithCoreApi;
   readonly act: Actions;
   constructor(client: ClientWithCoreApi, actions: Actions) { this.client = client; this.act = actions; }
+
+  /** The network's own time in milliseconds. Use it for countdowns: a computer's clock can be off. */
+  async now(): Promise<number> {
+    const { object } = await this.client.core.getObject({ objectId: "0x6", include: { content: true } });
+    return Number(ClockBcs.parse(object.content).timestamp_ms);
+  }
 
   /** The owner's igloo, or null if it isn't open yet. */
   async igloo(owner: string, quoteType: string): Promise<IglooState | null> {

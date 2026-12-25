@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "workspaces": ["sdk"],
+  "workspaces": ["sdk", "web", "mcp"],
   "engines": { "node": ">=22.18" },
   "scripts": {
     "levels": "node scripts/make-levels.ts",

@@ -7,6 +7,8 @@ export interface Deployment {
   adapter: string;
   registry: string;
   levelBook: string;
+  /** The permission to add waiting time. Held by Lofi's service, useless to anyone else. */
+  lofiCap: string;
   /** Cetus' own package (current version) and its shared config. */
   cetus: string;
   cetusConfig: string;

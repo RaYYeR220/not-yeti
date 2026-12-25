@@ -32,6 +32,9 @@ export class Actions {
     return m;
   }
 
+  /** The full type name, in the form `Reads` uses for keys. */
+  typeOf(coin: { type: string }): string { return normalizeStructTag(coin.type); }
+
   // Opening and money in
 
   /** Opens an igloo, puts `coin` in it and shares it. */
@@ -179,10 +182,10 @@ export class Actions {
     this.igloo(tx, "revoke_trade_cap", [o.quoteType], o.igloo, [tx.pure.id(o.cap)]);
   }
 
-  /** What Lofi's service calls. Needs the active `LofiCap`. */
-  addTime(tx: Transaction, o: { igloo: string; quoteType: string; lofiCap: string; block: string; ms: number }) {
+  /** What Lofi's service calls. Only the holder of the `LofiCap` can. */
+  addTime(tx: Transaction, o: { igloo: string; quoteType: string; block: string; ms: number }) {
     this.igloo(tx, "lofi_add_time", [o.quoteType], o.igloo, [
-      tx.object(this.d.registry), tx.object(o.lofiCap), tx.pure.id(o.block), tx.pure.u64(o.ms), tx.object.clock(),
+      tx.object(this.d.registry), tx.object(this.d.lofiCap), tx.pure.id(o.block), tx.pure.u64(o.ms), tx.object.clock(),
     ]);
   }
 

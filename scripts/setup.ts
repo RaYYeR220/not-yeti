@@ -2,9 +2,10 @@
  * Prepares a freshly published testnet deployment: approves the Cetus adapter,
  * opens a PLAY/SNOW pool, stores the ice boards, and writes deployments/testnet.json.
  *
- *   node scripts/setup.ts core.json adapter.json playground.json
+ *   LOFI=0x… node scripts/setup.ts core.json adapter.json playground.json
  *
- * The three files are what `sui client publish --json` printed.
+ * The three files are what `sui client publish --json` printed. LOFI is the
+ * address of the service that may add waiting time.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { Transaction } from "@mysten/sui/transactions";
@@ -42,7 +43,9 @@ const me = admin.toSuiAddress();
 const PLAY = `${play.id}::play::PLAY`, SNOW = `${play.id}::snow::SNOW`;
 const tap = play.made("::play::Tap");
 const registry = core.made("::registry::Registry"), book = core.made("::chill::LevelBook");
-const cap = core.made("::registry::AdminCap");
+const cap = core.made("::registry::AdminCap"), lofiCap = core.made("::registry::LofiCap");
+const lofi = process.env.LOFI;
+if (!lofi) throw new Error("Set LOFI to the address of Lofi's service");
 
 // 1. The pool. Cetus wants the coin whose type name sorts higher as coin A: SNOW > PLAY.
 let tx = new Transaction();
@@ -82,11 +85,17 @@ for (const l of levels) {
     tx.object(cap), tx.object(book), tx.pure.u64(l.walls), tx.pure.u8(l.start), tx.pure.u8(l.exit), tx.pure.vector("u8", l.solution),
   ]);
 }
+// Handed over as a party object: one owner, but the network orders its uses, so
+// Lofi can answer several traders at once without locking it.
+tx.moveCall({
+  target: "0x2::transfer::public_party_transfer", typeArguments: [`${core.id}::registry::LofiCap`],
+  arguments: [tx.object(lofiCap), tx.moveCall({ target: "0x2::party::single_owner", arguments: [tx.pure.address(lofi)] })],
+});
 await send(admin, tx);
 console.log(`boards    ${levels.length}`);
 
 const out: Deployment = {
-  network, core: core.id, adapter: adapter.id, registry, levelBook: book,
+  network, core: core.id, adapter: adapter.id, registry, levelBook: book, lofiCap,
   cetus: CETUS.package, cetusConfig: CETUS.config,
   markets: [{
     pool, baseIsA: true,

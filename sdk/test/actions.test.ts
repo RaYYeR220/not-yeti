@@ -12,7 +12,7 @@ const market: Market = {
   base: { type: snow, symbol: "SNOW", decimals: 9 }, quote: { type: play, symbol: "PLAY", decimals: 9 },
 } as Market;
 const act = new Actions({
-  core: id(2), adapter: id(3), cetus: id(4), cetusConfig: id(5), registry: id(6), levelBook: id(7),
+  core: id(2), adapter: id(3), cetus: id(4), cetusConfig: id(5), registry: id(6), levelBook: id(7), lofiCap: id(9),
   tap: { package: id(1), object: id(8) }, markets: [market],
 } as Deployment);
 const calls = (tx: Transaction) => tx.getData().commands.flatMap((c) =>
