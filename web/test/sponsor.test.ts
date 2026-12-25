@@ -13,7 +13,7 @@ const deployment = {
   tap: { package: id(1), object: id(8) }, markets: [], network: "testnet",
 } satisfies Deployment;
 const act = new Actions(deployment);
-const policy: Policy = { deployment, sponsor: SPONSOR, maxBudget: 50_000_000n, chain: CHAIN, epoch: 100 };
+const policy: Policy = { deployment, sponsor: SPONSOR, maxBudget: 50_000_000n, chain: CHAIN, epoch: 100, gasPrice: 1000n };
 
 const shared = (tx: Transaction, n: number) =>
   tx.sharedObjectRef({ objectId: id(n), initialSharedVersion: 1, mutable: true });
@@ -82,6 +82,8 @@ test("doesn't pay for plain transfers", () => refused(/nothing to do with Not Ye
 }, false));
 
 test("caps the gas budget", () => refused(/budget/, (tx) => tx.setGasBudget(50_000_001)));
+
+test("won't outbid the network", () => refused(/gas price/, (tx) => tx.setGasPrice(1001)));
 
 test("won't act as the sender", () => refused(/has to be a trader/, (tx) => tx.setSender(SPONSOR)));
 

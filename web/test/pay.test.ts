@@ -1,0 +1,65 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
+import { Transaction } from "@mysten/sui/transactions";
+import { isValidTransactionSignature } from "@mysten/sui/verify";
+import type { Deployment } from "notyeti";
+import { MAX_DEPOSIT, pay } from "../server/pay.ts";
+import { NotSponsored } from "../server/sponsor.ts";
+
+const id = (n: number) => `0x${n.toString(16).padStart(64, "0")}`;
+const CHAIN = "69WiPg3DAQiwdxfncX6wYQ2siKwAe6L9BZthQea3JNMD";
+const deployment = { core: id(2), adapter: id(3) } as Deployment;
+const trader = new Ed25519Keypair(), sponsor = new Ed25519Keypair();
+
+const tx = new Transaction();
+tx.setSender(trader.toSuiAddress());
+tx.setGasOwner(sponsor.toSuiAddress());
+tx.setGasPayment([]);
+tx.setGasPrice(1000);
+tx.setGasBudget(30_000_000);
+tx.setExpiration({ ValidDuring: { minEpoch: 100, maxEpoch: 101, minTimestamp: null, maxTimestamp: null, chain: CHAIN, nonce: 1 } });
+tx.moveCall({ target: `${id(2)}::igloo::check` });
+const bytes = await tx.build() as Uint8Array<ArrayBuffer>;
+const { signature } = await trader.signTransaction(bytes);
+
+/** A network that says how much this transaction would store, and remembers what was sent. */
+function network(storageCost: bigint, storageRebate = 0n) {
+  const sent: string[][] = [];
+  const client = { core: {
+    getChainIdentifier: async () => ({ chainIdentifier: CHAIN }),
+    getCurrentSystemState: async () => ({ systemState: { epoch: "100", referenceGasPrice: "1000" } }),
+    verifySignature: async (o: { transaction: Uint8Array; signature: string; address: string }) =>
+      ({ valid: await isValidTransactionSignature(o.transaction, o.signature, { offline: true, address: o.address }) }),
+    simulateTransaction: async () => ({ Transaction: { effects: { gasUsed: { storageCost: `${storageCost}`, storageRebate: `${storageRebate}` } } } }),
+    executeTransaction: async (o: { signatures: string[] }) => (sent.push(o.signatures), { Transaction: { digest: "done" } }),
+  } } as never;
+  return { sent, client };
+}
+const refuse = (why: RegExp) => (e: unknown) => e instanceof NotSponsored && why.test(e.message);
+
+test("signs and sends an ordinary transaction", async () => {
+  const n = network(MAX_DEPOSIT + 5n, 5n);
+  assert.deepEqual(await pay({ client: n.client, deployment, sponsor, bytes, signature, allows: async () => true }), { digest: "done" });
+  assert.equal(n.sent[0]!.length, 2);
+});
+
+test("won't fill up storage that the trader could cash in", async () => {
+  const n = network(MAX_DEPOSIT + 1n);
+  await assert.rejects(pay({ client: n.client, deployment, sponsor, bytes, signature }), refuse(/stores too much/));
+  assert.equal(n.sent.length, 0);
+});
+
+test("stops a trader who has had enough", async () => {
+  const n = network(1n);
+  await assert.rejects(pay({ client: n.client, deployment, sponsor, bytes, signature, allows: async (who) => who !== trader.toSuiAddress() }), refuse(/Take a break/));
+  assert.equal(n.sent.length, 0);
+});
+
+test("a stranger's signature doesn't use up the trader's share", async () => {
+  const n = network(1n);
+  let asked = 0;
+  const { signature: wrong } = await new Ed25519Keypair().signTransaction(bytes);
+  await assert.rejects(pay({ client: n.client, deployment, sponsor, bytes, signature: wrong, allows: async () => (asked++, true) }), refuse(/doesn't match/));
+  assert.equal(asked, 0);
+});

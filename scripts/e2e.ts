@@ -33,6 +33,7 @@ const RULES: Rules = {
 
 interface Step { story: string; step: string; ok: string; digest: string; gas: number }
 const log: Step[] = [];
+let highestDeposit = 0n;
 
 /** Signs as the trader, lets the sponsor pay, and returns the digest and the gas in SUI. */
 async function sendSponsored(signer: Ed25519Keypair, tx: Transaction, anyway = false) {
@@ -42,7 +43,9 @@ async function sendSponsored(signer: Ed25519Keypair, tx: Transaction, anyway = f
   const result = await client.waitForTransaction({ digest, include: { effects: true } });
   const t = result.Transaction ?? result.FailedTransaction;
   const g = t.effects.gasUsed;
-  const gas = Number(BigInt(g.computationCost) + BigInt(g.storageCost) - BigInt(g.storageRebate)) / 1e9;
+  const deposit = BigInt(g.storageCost) - BigInt(g.storageRebate);
+  const gas = Number(BigInt(g.computationCost) + deposit) / 1e9;
+  if (deposit > highestDeposit) highestDeposit = deposit;
   if (!t.status.success) {
     const r = refusal(t.status.error);
     throw Object.assign(new Refused(r.message, r.code, digest), { gas });
@@ -219,3 +222,4 @@ if (!process.env.SUI_FORK) {
 const no = log.filter((s) => s.ok.startsWith("refused")).length;
 console.log(`\n${log.length} steps passed: ${log.length - no} went through, ${no} were refused as they should be`);
 console.log(`Gas: ${log.reduce((s, x) => s + x.gas, 0).toFixed(3)} SUI, all paid by the sponsor`);
+console.log(`Most one step left in storage: ${Number(highestDeposit) / 1e9} SUI`);

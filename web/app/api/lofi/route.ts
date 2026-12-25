@@ -6,6 +6,7 @@ import { deployment } from "@/lib/deployment";
 import { TALK_MS, talkMessage } from "@/lib/talk";
 import { client, key } from "@/server/env";
 import { addMinutes, factsFrom } from "@/server/frozen";
+import { ipKey, within } from "@/server/limit";
 import { askLofi, type LofiSays } from "@/server/lofi";
 
 const Address = z.string().refine(isValidSuiAddress);
@@ -28,6 +29,8 @@ export async function POST(request: Request) {
   if (until < Date.now() || until > Date.now() + TALK_MS) return no("Sign in to the chat again", 401);
   const known = await isValidPersonalMessageSignature(talkMessage(block, until), signature, { client, address: owner }).catch(() => false);
   if (!known) return no("Only the trader can talk about this buy", 401);
+
+  if (!(await within(request, `talk:${ipKey(request)}`, `talk:${block}`))) return no("Lofi needs a nap. Try again in ten minutes", 429);
 
   const quoteType = deployment.markets[0]!.quote.type;
   const [igloo, now] = await Promise.all([reads.igloo(owner, quoteType), reads.now()]);

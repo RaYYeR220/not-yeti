@@ -13,6 +13,8 @@ export interface Policy {
   /** Networks have an id, so a testnet signature can't be replayed elsewhere. */
   chain: string;
   epoch: number;
+  /** The network's reference price. Paying more than that only buys a place in the queue. */
+  gasPrice: bigint;
 }
 
 const MAX_BYTES = 16_384;
@@ -44,6 +46,7 @@ export function vet(bytes: Uint8Array, p: Policy): { sender: string } {
   if (!gas.owner || normalizeSuiAddress(gas.owner) !== sponsor) no("Gas isn't assigned to the sponsor");
   if (gas.payment?.length !== 0) no("Gas has to come from the sponsor's balance, not from coins");
   if (!gas.budget || BigInt(gas.budget) > p.maxBudget) no("The gas budget is too high");
+  if (!gas.price || BigInt(gas.price) > p.gasPrice) no("The gas price is above the network's own");
 
   const until = data.expiration?.$kind === "ValidDuring" ? data.expiration.ValidDuring : null;
   if (!until || until.chain !== p.chain) no("Wrong network");
@@ -55,8 +58,8 @@ export function vet(bytes: Uint8Array, p: Policy): { sender: string } {
     }
   }
 
-  const { core, adapter, tap } = p.deployment;
-  const ours = new Set([core, adapter, ...(tap ? [tap.package] : [])].map((id) => normalizeSuiAddress(id)));
+  const { core, adapter, tap, diary } = p.deployment;
+  const ours = new Set([core, adapter, ...(tap ? [tap.package] : []), ...(diary ? [diary.package] : [])].map((id) => normalizeSuiAddress(id)));
   if (data.commands.length === 0 || data.commands.length > MAX_COMMANDS) no("Too many steps");
   let relevant = false;
   for (const command of data.commands) {
