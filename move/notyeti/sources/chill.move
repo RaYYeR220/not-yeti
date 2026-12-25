@@ -60,6 +60,7 @@ public struct Session has key {
 public struct ChillProof has drop {
     player: address,
     block: Option<ID>,
+    started_at: u64,
 }
 
 public struct SessionStarted has copy, drop {
@@ -152,10 +153,10 @@ public fun finish(
         total = total + moves[i].length();
         par = par + (level.par as u64);
     });
-    let Session { id, player, block, .. } = session;
+    let Session { id, player, block, started_at, .. } = session;
     event::emit(SessionFinished { session: id.to_inner(), player, block, moves: total, par, took_ms });
     id.delete();
-    ChillProof { player, block }
+    ChillProof { player, block, started_at }
 }
 
 public fun abandon(session: Session) {
@@ -197,6 +198,8 @@ fun is_wall(walls: u64, cell: u8): bool { (walls >> cell) & 1 == 1 }
 
 public fun player(p: &ChillProof): address { p.player }
 public fun block(p: &ChillProof): Option<ID> { p.block }
+/// When the game behind this proof began.
+public fun game_began_at(p: &ChillProof): u64 { p.started_at }
 public fun boards(s: &Session): vector<u64> { s.boards }
 public fun started_at(s: &Session): u64 { s.started_at }
 public fun size(book: &LevelBook): u64 { book.levels.length() }
@@ -208,8 +211,8 @@ public fun level_for_testing(walls: u64, start: u8, exit: u8): Level {
     Level { walls, start, exit, par: 0 }
 }
 #[test_only]
-public fun proof_for_testing(player: address, block: Option<ID>): ChillProof {
-    ChillProof { player, block }
+public fun proof_for_testing(player: address, block: Option<ID>, started_at: u64): ChillProof {
+    ChillProof { player, block, started_at }
 }
 #[test_only]
 public fun start_for_testing(

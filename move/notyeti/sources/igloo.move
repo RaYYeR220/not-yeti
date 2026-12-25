@@ -6,7 +6,9 @@
 /// 1. Only the owner (or the backup address the owner named) can take funds out.
 /// 2. No admin action can stop a cancel or an exit: those functions don't read
 ///    the registry at all.
-/// 3. The minimum output the owner signed is checked here, not by the adapter.
+/// 3. A trade happens on the terms the owner signed. The order is written here,
+///    straight from the signed transaction, and the result is checked here. The
+///    DEX adapter in between can carry an order, but can't make or change one.
 module notyeti::igloo;
 
 use notyeti::chill::ChillProof;
@@ -22,6 +24,7 @@ use sui::event;
 use sui::object_bag::{Self, ObjectBag};
 use sui::object_table::{Self, ObjectTable};
 use sui::table::{Self, Table};
+use sui::transfer::Receiving;
 use sui::vec_map::{Self, VecMap};
 
 const HOUR_MS: u64 = 3_600_000;
@@ -38,11 +41,15 @@ const ENotAllowed: vector<u8> = b"Only the owner or the backup address can do th
 #[error]
 const EAlreadyOpen: vector<u8> = b"You already have an igloo for this coin";
 #[error]
+const ENotAQuote: vector<u8> = b"An igloo can't trade with this coin as money";
+#[error]
 const EWrongIgloo: vector<u8> = b"This permission belongs to another igloo";
 #[error]
 const ERevoked: vector<u8> = b"This trading permission was revoked";
 #[error]
 const EOverBudget: vector<u8> = b"This trade is above the agent's budget";
+#[error]
+const ENotItsCoins: vector<u8> = b"An agent can only sell what it bought";
 #[error]
 const EZeroAmount: vector<u8> = b"The amount must be above zero";
 #[error]
@@ -72,7 +79,7 @@ const EMelted: vector<u8> = b"Too late to confirm: cancel it and start again";
 #[error]
 const EWrongCoin: vector<u8> = b"This ice block is for another coin";
 #[error]
-const EWrongPool: vector<u8> = b"This ice block is for another pool";
+const EWrongPool: vector<u8> = b"This order is for another pool";
 #[error]
 const EWrongProof: vector<u8> = b"This Proof of Chill is for another block or player";
 #[error]
@@ -83,6 +90,8 @@ const ELofiLimit: vector<u8> = b"Lofi can't add that much time";
 const EWrongLofi: vector<u8> = b"This is not Lofi's active key";
 #[error]
 const EWrongTicket: vector<u8> = b"This trade was started elsewhere";
+#[error]
+const EOneAtATime: vector<u8> = b"Finish the trade that is already under way";
 #[error]
 const ETooLittleOut: vector<u8> = b"The price moved past your limit";
 #[error]
@@ -113,8 +122,10 @@ public struct Igloo<phantom Q> has key {
     buys: vector<BuyMark>,
     ice: ObjectTable<ID, IceBlock<Q>>,
     exits: ObjectBag,
-    /// Live trading permissions and the quote budget each has left.
-    agents: VecMap<ID, u64>,
+    /// Live trading permissions.
+    agents: VecMap<ID, Agent>,
+    /// True between the two halves of a trade, so trades can't overlap.
+    trading: bool,
     tally: Tally,
 }
 
@@ -124,6 +135,8 @@ public struct IceBlock<phantom Q> has key, store {
     coin: TypeName,
     pool: ID,
     funds: Balance<Q>,
+    /// The bot that asked for it, if it was one.
+    agent: Option<ID>,
     flags: u8,
     frozen_at: u64,
     thaw_at: u64,
@@ -137,12 +150,23 @@ public struct Exit<phantom T> has key, store {
     by: address,
     funds: Balance<T>,
     ready_at: u64,
+    /// The part that was bought here, and what it cost. Comes back on a cancel.
+    tracked: u64,
+    cost: u64,
 }
 
-/// Lets a bot trade within a budget. It can't withdraw, thaw or change rules.
+/// Lets a bot trade under the owner's rules. It can't withdraw, thaw or change
+/// anything.
 public struct TradeCap has key, store {
     id: UID,
     igloo: ID,
+}
+
+/// What one bot may still do: spend this much, and sell what it bought. So the
+/// budget is also the most it can lose.
+public struct Agent has copy, drop, store {
+    budget: u64,
+    coins: VecMap<TypeName, u64>,
 }
 
 public struct Position has store {
@@ -175,20 +199,40 @@ public struct IglooKey<phantom Q>(address) has copy, drop, store;
 
 public struct Access has drop { igloo: ID, agent: Option<ID> }
 
+/// A buy exactly as it was signed. It has to be carried out in the same
+/// transaction: an adapter can't drop it, copy it or write its own.
+public struct BuyOrder<phantom X> {
+    igloo: ID,
+    agent: Option<ID>,
+    /// The ice block this buy comes from, if it was frozen.
+    block: Option<ID>,
+    pool: ID,
+    amount: u64,
+    min_out: u64,
+}
+
+public struct SellOrder<phantom X> {
+    igloo: ID,
+    agent: Option<ID>,
+    pool: ID,
+    amount: u64,
+    min_out: u64,
+}
+
 /// Must be handed back through `settle_buy`, or the transaction fails.
 public struct BuyTicket<phantom Q, phantom X> {
     igloo: ID,
     adapter: TypeName,
+    agent: Option<ID>,
+    block: Option<ID>,
     amount: u64,
     min_out: u64,
-    agent: Option<ID>,
-    /// The ice block this buy came from, if it was frozen.
-    block: Option<ID>,
 }
 
 public struct SellTicket<phantom Q, phantom X> {
     igloo: ID,
     adapter: TypeName,
+    agent: Option<ID>,
     amount: u64,
     min_out: u64,
 }
@@ -198,13 +242,14 @@ public struct SellTicket<phantom Q, phantom X> {
 public struct Opened has copy, drop { igloo: ID, owner: address, quote: TypeName }
 public struct Deposited has copy, drop { igloo: ID, coin: TypeName, amount: u64 }
 public struct Bought has copy, drop {
-    igloo: ID, coin: TypeName, spent: u64, received: u64, block: Option<ID>, by_agent: bool,
+    igloo: ID, coin: TypeName, spent: u64, received: u64, block: Option<ID>, agent: Option<ID>,
 }
 public struct Sold has copy, drop {
-    igloo: ID, coin: TypeName, sold: u64, received: u64, at_a_loss: bool,
+    igloo: ID, coin: TypeName, sold: u64, received: u64, at_a_loss: bool, agent: Option<ID>,
 }
 public struct Frozen has copy, drop {
     igloo: ID, block: ID, coin: TypeName, pool: ID, amount: u64, flags: u8, thaw_at: u64,
+    agent: Option<ID>,
 }
 public struct Hurried has copy, drop { igloo: ID, block: ID, thaw_at: u64 }
 public struct LofiAdded has copy, drop { igloo: ID, block: ID, added_ms: u64, thaw_at: u64 }
@@ -216,6 +261,12 @@ public struct ExitClaimed has copy, drop { igloo: ID, exit: ID, by: address }
 public struct ExitCancelled has copy, drop { igloo: ID, exit: ID }
 public struct RulesChanged has copy, drop { igloo: ID, rules: Rules }
 public struct RulesQueued has copy, drop { igloo: ID, rules: Rules, ready_at: u64 }
+public struct BackupChanged has copy, drop { igloo: ID, backup: Option<address> }
+public struct BackupQueued has copy, drop { igloo: ID, backup: address, ready_at: u64 }
+public struct PoolAdded has copy, drop { igloo: ID, pool: ID, opens_at: u64 }
+public struct PoolRemoved has copy, drop { igloo: ID, pool: ID }
+public struct AgentHired has copy, drop { igloo: ID, agent: ID, budget: u64 }
+public struct AgentRevoked has copy, drop { igloo: ID, agent: ID }
 
 // === Opening and money in ===
 
@@ -225,8 +276,7 @@ public fun open<Q>(
     backup: Option<address>,
     ctx: &mut TxContext,
 ): Igloo<Q> {
-    // Aborts for a quote coin that has no beta limit yet.
-    let _ = reg.deposit_cap<Q>();
+    assert!(reg.is_quote<Q>(), ENotAQuote);
     let key = IglooKey<Q>(ctx.sender());
     assert!(!derived_object::exists(reg.uid(), key), EAlreadyOpen);
     let igloo = Igloo<Q> {
@@ -243,6 +293,7 @@ public fun open<Q>(
         ice: object_table::new(ctx),
         exits: object_bag::new(ctx),
         agents: vec_map::empty(),
+        trading: false,
         tally: Tally { calm_buys: 0, frozen: 0, cancelled: 0, confirmed: 0, sells: 0 },
     };
     event::emit(Opened { igloo: object::id(&igloo), owner: igloo.owner, quote: name<Q>() });
@@ -264,6 +315,24 @@ public fun deposit<Q, T>(igloo: &mut Igloo<Q>, reg: &Registry, coin: Coin<T>) {
     event::emit(Deposited { igloo: object::id(igloo), coin: name<T>(), amount });
 }
 
+/// Picks up a coin that was sent to the igloo's address instead of deposited.
+public fun receive_coin<Q, T>(igloo: &mut Igloo<Q>, sent: Receiving<Coin<T>>, ctx: &TxContext) {
+    igloo.assert_owner_or_backup(ctx);
+    let coin = transfer::public_receive(&mut igloo.id, sent);
+    event::emit(Deposited { igloo: object::id(igloo), coin: name<T>(), amount: coin.value() });
+    igloo.put(coin.into_balance());
+}
+
+/// The same for money sent to the igloo's address balance.
+public fun receive_funds<Q, T>(igloo: &mut Igloo<Q>, amount: u64, ctx: &TxContext) {
+    igloo.assert_owner_or_backup(ctx);
+    let funds = balance::redeem_funds(
+        balance::withdraw_funds_from_object<T>(&mut igloo.id, amount),
+    );
+    event::emit(Deposited { igloo: object::id(igloo), coin: name<T>(), amount });
+    igloo.put(funds);
+}
+
 // === Who is trading ===
 
 public fun as_owner<Q>(igloo: &Igloo<Q>, ctx: &TxContext): Access {
@@ -281,44 +350,102 @@ public fun as_agent<Q>(igloo: &Igloo<Q>, cap: &TradeCap): Access {
 public fun issue_trade_cap<Q>(igloo: &mut Igloo<Q>, budget: u64, ctx: &mut TxContext): TradeCap {
     igloo.assert_owner(ctx);
     let cap = TradeCap { id: object::new(ctx), igloo: object::id(igloo) };
-    igloo.agents.insert(object::id(&cap), budget);
+    igloo.agents.insert(object::id(&cap), Agent { budget, coins: vec_map::empty() });
+    event::emit(AgentHired { igloo: cap.igloo, agent: object::id(&cap), budget });
     cap
 }
 
+/// Works at once, and for the backup address too: a bot shouldn't outlive the
+/// owner's key.
 public fun revoke_trade_cap<Q>(igloo: &mut Igloo<Q>, cap: ID, ctx: &TxContext) {
-    igloo.assert_owner(ctx);
+    igloo.assert_owner_or_backup(ctx);
     assert!(igloo.agents.contains(&cap), ERevoked);
     igloo.agents.remove(&cap);
+    event::emit(AgentRevoked { igloo: object::id(igloo), agent: cap });
+}
+
+public fun discard_trade_cap(cap: TradeCap) {
+    let TradeCap { id, .. } = cap;
+    id.delete();
+}
+
+// === Orders. Call these straight from the transaction the trader signs. ===
+
+public fun buy_order<Q, X>(
+    igloo: &Igloo<Q>,
+    access: Access,
+    pool: ID,
+    amount: u64,
+    min_out: u64,
+): BuyOrder<X> {
+    igloo.assert_trade<Q, X>(&access, amount);
+    assert!(min_out > 0, EZeroAmount);
+    BuyOrder { igloo: access.igloo, agent: access.agent, block: option::none(), pool, amount, min_out }
+}
+
+/// Confirms a thawed buy at a fresh price. Owner only: an agent's hot trade
+/// always comes back to a human.
+public fun thaw_order<Q, X>(
+    igloo: &Igloo<Q>,
+    block: ID,
+    min_out: u64,
+    ctx: &TxContext,
+): BuyOrder<X> {
+    igloo.assert_owner(ctx);
+    assert!(igloo.ice.contains(block), ENoSuchBlock);
+    assert!(min_out > 0, EZeroAmount);
+    let ice = &igloo.ice[block];
+    assert!(ice.coin == name<X>(), EWrongCoin);
+    BuyOrder {
+        igloo: object::id(igloo),
+        agent: option::none(),
+        block: option::some(block),
+        pool: ice.pool,
+        amount: ice.funds.value(),
+        min_out,
+    }
+}
+
+public fun sell_order<Q, X>(
+    igloo: &Igloo<Q>,
+    access: Access,
+    pool: ID,
+    amount: u64,
+    min_out: u64,
+): SellOrder<X> {
+    igloo.assert_trade<Q, X>(&access, amount);
+    assert!(min_out > 0, EZeroAmount);
+    SellOrder { igloo: access.igloo, agent: access.agent, pool, amount, min_out }
 }
 
 // === Buying ===
 
-/// Starts a calm buy. Called by a DEX adapter, which swaps and settles in the
-/// same transaction. Aborts if the buy breaks any of the owner's rules.
+/// Starts a buy. Called by a DEX adapter, which swaps and settles in the same
+/// call. A calm buy aborts if it breaks any of the owner's rules, a frozen one if
+/// it hasn't thawed.
+///
+/// `pool` is the pool the adapter is about to use. An adapter's functions must
+/// not take a `TxContext`: with it, they could act as the owner.
 public fun begin_buy<Q, X, W: drop>(
     igloo: &mut Igloo<Q>,
     _: W,
     reg: &Registry,
-    access: &Access,
+    order: BuyOrder<X>,
     pool: ID,
-    amount: u64,
-    min_out: u64,
     clock: &Clock,
 ): (Balance<Q>, BuyTicket<Q, X>) {
-    assert!(reg.is_adapter<W>(), EUnknownAdapter);
-    assert!(min_out > 0, EZeroAmount);
-    igloo.check_buy_request<Q, X>(reg, access, pool, amount, clock);
-    assert!(igloo.check<Q, X>(amount, clock) == 0, EHotTrade);
-    igloo.spend_budget(access, amount);
-    let ticket = BuyTicket<Q, X> {
-        igloo: object::id(igloo),
-        adapter: name<W>(),
-        amount,
-        min_out,
-        agent: access.agent,
-        block: option::none(),
+    let BuyOrder { igloo: id, agent, block, pool: wanted, amount, min_out } = order;
+    assert!(reg.can_buy_with<W>(), EUnknownAdapter);
+    assert!(pool == wanted, EWrongPool);
+    assert!(igloo.can_buy_in(reg, pool, clock), EPoolNotOpen);
+    igloo.start_trade(id);
+    let funds = if (block.is_some()) igloo.take_thawed(*block.borrow(), clock)
+    else {
+        assert!(igloo.check<Q, X>(amount, clock) == 0, EHotTrade);
+        igloo.spend_budget(agent, amount);
+        igloo.take(amount)
     };
-    (igloo.take(amount), ticket)
+    (funds, BuyTicket { igloo: id, adapter: name<W>(), agent, block, amount, min_out })
 }
 
 /// Finishes a buy: checks the signed minimum, stores the coins and their cost.
@@ -330,16 +457,15 @@ public fun settle_buy<Q, X, W: drop>(
     refund: Balance<Q>,
     clock: &Clock,
 ) {
-    let BuyTicket { igloo: id, adapter, amount, min_out, agent, block } = ticket;
+    let BuyTicket { igloo: id, adapter, agent, block, amount, min_out } = ticket;
     assert!(id == object::id(igloo) && adapter == name<W>(), EWrongTicket);
     assert!(out.value() >= min_out, ETooLittleOut);
     assert!(refund.value() < amount, EBadRefund);
+    igloo.trading = false;
     let spent = amount - refund.value();
     let received = out.value();
-    agent.do_ref!(|cap| if (igloo.agents.contains(cap)) {
-        let left = &mut igloo.agents[cap];
-        *left = *left + (amount - spent);
-    });
+    igloo.give_budget(agent, amount - spent);
+    igloo.give_coins<Q, X>(agent, received);
     igloo.put(refund);
     igloo.put(out);
     let pos = igloo.position_mut<Q, X>();
@@ -349,9 +475,7 @@ public fun settle_buy<Q, X, W: drop>(
     igloo.buys.push_back(BuyMark { at: clock.timestamp_ms(), size: spent });
     if (block.is_some()) igloo.tally.confirmed = igloo.tally.confirmed + 1
     else igloo.tally.calm_buys = igloo.tally.calm_buys + 1;
-    event::emit(Bought {
-        igloo: id, coin: name<X>(), spent, received, block, by_agent: agent.is_some(),
-    });
+    event::emit(Bought { igloo: id, coin: name<X>(), spent, received, block, agent });
 }
 
 // === Ice ===
@@ -360,23 +484,26 @@ public fun settle_buy<Q, X, W: drop>(
 public fun freeze_buy<Q, X>(
     igloo: &mut Igloo<Q>,
     reg: &Registry,
-    access: &Access,
+    access: Access,
     pool: ID,
     amount: u64,
     clock: &Clock,
     ctx: &mut TxContext,
 ): ID {
-    igloo.check_buy_request<Q, X>(reg, access, pool, amount, clock);
+    igloo.assert_trade<Q, X>(&access, amount);
+    assert!(igloo.can_buy_in(reg, pool, clock), EPoolNotOpen);
     let flags = igloo.check<Q, X>(amount, clock);
     assert!(flags != 0, ECalmTrade);
     assert!(igloo.ice.length() < MAX_ICE, ETooMuchIce);
-    igloo.spend_budget(access, amount);
+    let agent = access.agent;
+    igloo.spend_budget(agent, amount);
     let now = clock.timestamp_ms();
     let block = IceBlock<Q> {
         id: object::new(ctx),
         coin: name<X>(),
         pool,
         funds: igloo.take(amount),
+        agent,
         flags,
         frozen_at: now,
         thaw_at: now + igloo.rules.freeze_ms(),
@@ -386,7 +513,7 @@ public fun freeze_buy<Q, X>(
     let id = object::id(&block);
     event::emit(Frozen {
         igloo: object::id(igloo), block: id, coin: block.coin, pool, amount, flags,
-        thaw_at: block.thaw_at,
+        thaw_at: block.thaw_at, agent,
     });
     igloo.ice.add(id, block);
     igloo.tally.frozen = igloo.tally.frozen + 1;
@@ -394,51 +521,20 @@ public fun freeze_buy<Q, X>(
 }
 
 /// Changed your mind? Always free, at any moment, whatever the registry says.
+/// The backup address can do it too, so ice never outlives the owner's key.
 public fun cancel_buy<Q>(igloo: &mut Igloo<Q>, block: ID, ctx: &TxContext) {
-    igloo.assert_owner(ctx);
-    let IceBlock { id, coin, funds, .. } = igloo.pop_block(block);
+    igloo.assert_owner_or_backup(ctx);
+    let IceBlock { id, coin, funds, agent, .. } = igloo.pop_block(block);
     id.delete();
     event::emit(Cancelled { igloo: object::id(igloo), block, coin, amount: funds.value() });
+    igloo.give_budget(agent, funds.value());
     igloo.put(funds);
     igloo.tally.cancelled = igloo.tally.cancelled + 1;
 }
 
-/// Confirms a thawed buy at a fresh price. Owner only: an agent's hot trade
-/// always comes back to a human.
-public fun begin_thawed_buy<Q, X, W: drop>(
-    igloo: &mut Igloo<Q>,
-    _: W,
-    reg: &Registry,
-    block: ID,
-    pool: ID,
-    min_out: u64,
-    clock: &Clock,
-    ctx: &TxContext,
-): (Balance<Q>, BuyTicket<Q, X>) {
-    igloo.assert_owner(ctx);
-    assert!(reg.is_adapter<W>(), EUnknownAdapter);
-    assert!(min_out > 0, EZeroAmount);
-    assert!(igloo.can_buy_in(reg, pool, clock), EPoolNotOpen);
-    let IceBlock { id, coin, pool: frozen_pool, funds, thaw_at, .. } = igloo.pop_block(block);
-    id.delete();
-    let now = clock.timestamp_ms();
-    assert!(now >= thaw_at, EStillFrozen);
-    assert!(now < thaw_at + CONFIRM_WINDOW_MS, EMelted);
-    assert!(coin == name<X>(), EWrongCoin);
-    assert!(pool == frozen_pool, EWrongPool);
-    let ticket = BuyTicket<Q, X> {
-        igloo: object::id(igloo),
-        adapter: name<W>(),
-        amount: funds.value(),
-        min_out,
-        agent: option::none(),
-        block: option::some(block),
-    };
-    (funds, ticket)
-}
-
 /// Proof of Chill halves what is left of the wait, once per block, but the block
-/// stays frozen for at least a minute in total.
+/// stays frozen for at least a minute in total. The game has to start after the
+/// freeze: nobody gets to play ahead.
 public fun apply_chill<Q>(igloo: &mut Igloo<Q>, block: ID, proof: ChillProof, clock: &Clock) {
     assert!(proof.player() == igloo.owner, EWrongProof);
     assert!(proof.block() == option::some(block), EWrongProof);
@@ -447,6 +543,7 @@ public fun apply_chill<Q>(igloo: &mut Igloo<Q>, block: ID, proof: ChillProof, cl
     let ice = igloo.block_mut(block);
     assert!(now < ice.thaw_at, EAlreadyThawed);
     assert!(!ice.chilled, EAlreadyChilled);
+    assert!(proof.game_began_at() >= ice.frozen_at, EWrongProof);
     ice.chilled = true;
     ice.thaw_at = (now + (ice.thaw_at - now) / 2).max(ice.frozen_at + rules::min_freeze_ms());
     event::emit(Hurried { igloo: igloo_id, block, thaw_at: ice.thaw_at });
@@ -475,26 +572,23 @@ public fun lofi_add_time<Q>(
 
 // === Selling ===
 
-/// Sells are never frozen. The pool only has to be one this igloo may use.
+/// Sells are never frozen, and an adapter that was approved once can always
+/// sell. The pool only has to be one this igloo may use.
 public fun begin_sell<Q, X, W: drop>(
     igloo: &mut Igloo<Q>,
     _: W,
     reg: &Registry,
-    access: &Access,
+    order: SellOrder<X>,
     pool: ID,
-    amount: u64,
-    min_out: u64,
     clock: &Clock,
 ): (Balance<X>, SellTicket<Q, X>) {
-    assert!(reg.is_adapter<W>(), EUnknownAdapter);
-    assert!(access.igloo == object::id(igloo), EWrongIgloo);
-    assert!(name<Q>() != name<X>(), ESameCoin);
-    assert!(amount > 0 && min_out > 0, EZeroAmount);
+    let SellOrder { igloo: id, agent, pool: wanted, amount, min_out } = order;
+    assert!(reg.can_sell_with<W>(), EUnknownAdapter);
+    assert!(pool == wanted, EWrongPool);
     assert!(reg.can_sell(pool) || igloo.own_pool_open(pool, clock), EPoolNotOpen);
-    let ticket = SellTicket<Q, X> {
-        igloo: object::id(igloo), adapter: name<W>(), amount, min_out,
-    };
-    (igloo.take(amount), ticket)
+    igloo.start_trade(id);
+    igloo.spend_coins<Q, X>(agent, amount);
+    (igloo.take(amount), SellTicket { igloo: id, adapter: name<W>(), agent, amount, min_out })
 }
 
 public fun settle_sell<Q, X, W: drop>(
@@ -505,12 +599,14 @@ public fun settle_sell<Q, X, W: drop>(
     refund: Balance<X>,
     clock: &Clock,
 ) {
-    let SellTicket { igloo: id, adapter, amount, min_out } = ticket;
+    let SellTicket { igloo: id, adapter, agent, amount, min_out } = ticket;
     assert!(id == object::id(igloo) && adapter == name<W>(), EWrongTicket);
     assert!(out.value() >= min_out, ETooLittleOut);
     assert!(refund.value() < amount, EBadRefund);
+    igloo.trading = false;
     let sold = amount - refund.value();
     let received = out.value();
+    igloo.give_coins<Q, X>(agent, refund.value());
     igloo.put(refund);
     igloo.put(out);
     // Coins with a known cost are sold first.
@@ -525,7 +621,7 @@ public fun settle_sell<Q, X, W: drop>(
         if (at_a_loss) pos.last_loss_at = option::some(clock.timestamp_ms());
     };
     igloo.tally.sells = igloo.tally.sells + 1;
-    event::emit(Sold { igloo: id, coin: name<X>(), sold, received, at_a_loss });
+    event::emit(Sold { igloo: id, coin: name<X>(), sold, received, at_a_loss, agent });
 }
 
 // === Leaving. None of these read the registry. ===
@@ -538,11 +634,15 @@ public fun request_exit<Q, T>(
 ): ID {
     igloo.assert_owner_or_backup(ctx);
     assert!(amount > 0, EZeroAmount);
+    let funds = igloo.take(amount);
+    let (tracked, cost) = igloo.uncount<Q, T>();
     let exit = Exit<T> {
         id: object::new(ctx),
         by: ctx.sender(),
-        funds: igloo.take(amount),
+        funds,
         ready_at: clock.timestamp_ms() + igloo.rules.exit_delay_ms(),
+        tracked,
+        cost,
     };
     let id = object::id(&exit);
     event::emit(ExitRequested {
@@ -560,29 +660,26 @@ public fun claim_exit<Q, T>(
     ctx: &mut TxContext,
 ): Coin<T> {
     igloo.assert_owner_or_backup(ctx);
-    let Exit { id, by, funds, ready_at } = igloo.pop_exit<Q, T>(exit);
+    let Exit { id, by, funds, ready_at, .. } = igloo.pop_exit<Q, T>(exit);
     id.delete();
     assert!(by == ctx.sender(), ENotAllowed);
     assert!(clock.timestamp_ms() >= ready_at, ETooEarly);
-    // Coins that left take their recorded cost with them.
-    let held = igloo.held<Q, T>();
-    if (igloo.positions.contains(name<T>())) {
-        let pos = igloo.position_mut<Q, T>();
-        if (pos.tracked > held) {
-            pos.cost = share_of(pos.cost, held, pos.tracked);
-            pos.tracked = held;
-        }
-    };
     event::emit(ExitClaimed { igloo: object::id(igloo), exit, by });
     coin::from_balance(funds, ctx)
 }
 
-/// The owner can turn back any exit, including one the backup address started.
+/// Either address can turn back any exit. The money returns to the igloo, so a
+/// lost key can't leave it stuck on the way out.
 public fun cancel_exit<Q, T>(igloo: &mut Igloo<Q>, exit: ID, ctx: &TxContext) {
-    igloo.assert_owner(ctx);
-    let Exit { id, funds, .. } = igloo.pop_exit<Q, T>(exit);
+    igloo.assert_owner_or_backup(ctx);
+    let Exit { id, funds, tracked, cost, .. } = igloo.pop_exit<Q, T>(exit);
     id.delete();
     igloo.put(funds);
+    if (tracked > 0) {
+        let pos = igloo.position_mut<Q, T>();
+        pos.tracked = pos.tracked + tracked;
+        pos.cost = pos.cost + cost;
+    };
     event::emit(ExitCancelled { igloo: object::id(igloo), exit });
 }
 
@@ -616,12 +713,14 @@ public fun set_backup<Q>(igloo: &mut Igloo<Q>, backup: address, clock: &Clock, c
     igloo.assert_owner(ctx);
     let ready_at = clock.timestamp_ms() + igloo.rules.exit_delay_ms();
     igloo.pending_backup = option::some(Pending { value: backup, ready_at });
+    event::emit(BackupQueued { igloo: object::id(igloo), backup, ready_at });
 }
 
 public fun apply_backup<Q>(igloo: &mut Igloo<Q>, clock: &Clock, ctx: &TxContext) {
     igloo.assert_owner(ctx);
     let backup = ripe(&mut igloo.pending_backup, clock);
     igloo.backup = option::some(backup);
+    event::emit(BackupChanged { igloo: object::id(igloo), backup: igloo.backup });
 }
 
 /// Removing the backup address is instant, in case its key leaked.
@@ -629,19 +728,23 @@ public fun remove_backup<Q>(igloo: &mut Igloo<Q>, ctx: &TxContext) {
     igloo.assert_owner(ctx);
     igloo.backup = option::none();
     igloo.pending_backup = option::none();
+    event::emit(BackupChanged { igloo: object::id(igloo), backup: igloo.backup });
 }
 
 /// Opens a pool outside the curated list, after the exit delay. Without the
 /// wait, a hot trade could hide in a pool made a second ago.
 public fun add_pool<Q>(igloo: &mut Igloo<Q>, pool: ID, clock: &Clock, ctx: &TxContext) {
     igloo.assert_owner(ctx);
-    if (igloo.own_pools.contains(&pool)) { igloo.own_pools.remove(&pool); };
-    igloo.own_pools.insert(pool, clock.timestamp_ms() + igloo.rules.exit_delay_ms());
+    if (igloo.own_pools.contains(&pool)) return; // asking twice doesn't restart the wait
+    let opens_at = clock.timestamp_ms() + igloo.rules.exit_delay_ms();
+    igloo.own_pools.insert(pool, opens_at);
+    event::emit(PoolAdded { igloo: object::id(igloo), pool, opens_at });
 }
 
 public fun remove_pool<Q>(igloo: &mut Igloo<Q>, pool: ID, ctx: &TxContext) {
     igloo.assert_owner(ctx);
     igloo.own_pools.remove(&pool);
+    event::emit(PoolRemoved { igloo: object::id(igloo), pool });
 }
 
 // === Reads ===
@@ -679,7 +782,13 @@ public fun owner<Q>(igloo: &Igloo<Q>): address { igloo.owner }
 public fun backup<Q>(igloo: &Igloo<Q>): Option<address> { igloo.backup }
 public fun current_rules<Q>(igloo: &Igloo<Q>): Rules { igloo.rules }
 public fun ice_count<Q>(igloo: &Igloo<Q>): u64 { igloo.ice.length() }
-public fun budget_left<Q>(igloo: &Igloo<Q>, cap: ID): u64 { igloo.agents[&cap] }
+public fun budget_left<Q>(igloo: &Igloo<Q>, cap: ID): u64 { igloo.agents[&cap].budget }
+/// How many of the coins it bought an agent may still sell.
+public fun agent_coins<Q, X>(igloo: &Igloo<Q>, cap: ID): u64 {
+    let coins = &igloo.agents[&cap].coins;
+    let coin = name<X>();
+    if (coins.contains(&coin)) coins[&coin] else 0
+}
 public fun thaw_at<Q>(igloo: &Igloo<Q>, block: ID): u64 { igloo.ice[block].thaw_at }
 public fun block_flags<Q>(igloo: &Igloo<Q>, block: ID): u8 { igloo.ice[block].flags }
 public fun block_amount<Q>(igloo: &Igloo<Q>, block: ID): u64 { igloo.ice[block].funds.value() }
@@ -701,18 +810,26 @@ fun assert_owner_or_backup<Q>(igloo: &Igloo<Q>, ctx: &TxContext) {
     assert!(who == igloo.owner || igloo.backup == option::some(who), ENotAllowed);
 }
 
-fun check_buy_request<Q, X>(
-    igloo: &Igloo<Q>,
-    reg: &Registry,
-    access: &Access,
-    pool: ID,
-    amount: u64,
-    clock: &Clock,
-) {
+fun assert_trade<Q, X>(igloo: &Igloo<Q>, access: &Access, amount: u64) {
     assert!(access.igloo == object::id(igloo), EWrongIgloo);
     assert!(name<Q>() != name<X>(), ESameCoin);
     assert!(amount > 0, EZeroAmount);
-    assert!(igloo.can_buy_in(reg, pool, clock), EPoolNotOpen);
+}
+
+fun start_trade<Q>(igloo: &mut Igloo<Q>, ordered_for: ID) {
+    assert!(ordered_for == object::id(igloo), EWrongIgloo);
+    assert!(!igloo.trading, EOneAtATime);
+    igloo.trading = true;
+}
+
+/// The money of a block whose wait is over and that isn't too old to confirm.
+fun take_thawed<Q>(igloo: &mut Igloo<Q>, block: ID, clock: &Clock): Balance<Q> {
+    let IceBlock { id, funds, thaw_at, .. } = igloo.pop_block(block);
+    id.delete();
+    let now = clock.timestamp_ms();
+    assert!(now >= thaw_at, EStillFrozen);
+    assert!(now < thaw_at + CONFIRM_WINDOW_MS, EMelted);
+    funds
 }
 
 fun can_buy_in<Q>(igloo: &Igloo<Q>, reg: &Registry, pool: ID, clock: &Clock): bool {
@@ -723,13 +840,56 @@ fun own_pool_open<Q>(igloo: &Igloo<Q>, pool: ID, clock: &Clock): bool {
     igloo.own_pools.contains(&pool) && clock.timestamp_ms() >= igloo.own_pools[&pool]
 }
 
-fun spend_budget<Q>(igloo: &mut Igloo<Q>, access: &Access, amount: u64) {
-    access.agent.do_ref!(|cap| {
-        assert!(igloo.agents.contains(cap), ERevoked);
-        let left = &mut igloo.agents[cap];
+// An agent's limits. All of these do nothing when the owner trades.
+
+fun spend_budget<Q>(igloo: &mut Igloo<Q>, agent: Option<ID>, amount: u64) {
+    agent.do!(|cap| {
+        assert!(igloo.agents.contains(&cap), ERevoked);
+        let left = &mut igloo.agents[&cap].budget;
         assert!(*left >= amount, EOverBudget);
         *left = *left - amount;
     })
+}
+
+fun give_budget<Q>(igloo: &mut Igloo<Q>, agent: Option<ID>, amount: u64) {
+    agent.do!(|cap| if (igloo.agents.contains(&cap)) {
+        let left = &mut igloo.agents[&cap].budget;
+        *left = *left + amount;
+    })
+}
+
+fun spend_coins<Q, X>(igloo: &mut Igloo<Q>, agent: Option<ID>, amount: u64) {
+    agent.do!(|cap| {
+        assert!(igloo.agents.contains(&cap), ERevoked);
+        assert!(igloo.agent_coins<Q, X>(cap) >= amount, ENotItsCoins);
+        let left = &mut igloo.agents[&cap].coins[&name<X>()];
+        *left = *left - amount;
+    })
+}
+
+fun give_coins<Q, X>(igloo: &mut Igloo<Q>, agent: Option<ID>, amount: u64) {
+    agent.do!(|cap| if (amount > 0 && igloo.agents.contains(&cap)) {
+        let coins = &mut igloo.agents[&cap].coins;
+        let coin = name<X>();
+        if (coins.contains(&coin)) {
+            let left = &mut coins[&coin];
+            *left = *left + amount;
+        } else coins.insert(coin, amount);
+    })
+}
+
+/// Coins bought here that the igloo no longer holds, with their cost. Coins from
+/// outside leave first.
+fun uncount<Q, T>(igloo: &mut Igloo<Q>): (u64, u64) {
+    let held = igloo.held<Q, T>();
+    if (!igloo.positions.contains(name<T>())) return (0, 0);
+    let pos = igloo.position_mut<Q, T>();
+    if (pos.tracked <= held) return (0, 0);
+    let gone = pos.tracked - held;
+    let cost = share_of(pos.cost, gone, pos.tracked);
+    pos.tracked = held;
+    pos.cost = pos.cost - cost;
+    (gone, cost)
 }
 
 fun put<Q, T>(igloo: &mut Igloo<Q>, funds: Balance<T>) {

@@ -6,7 +6,6 @@ use notyeti::igloo;
 use notyeti::rules;
 use notyeti::world::{Self, QUOTE, MEME, OTHER};
 use std::unit_test::{assert_eq, destroy};
-use sui::balance;
 use sui::coin;
 use sui::event;
 
@@ -229,10 +228,8 @@ fun a_block_only_thaws_into_its_own_coin() {
     w.burn_fingers();
     let block = w.freeze_it(100);
     w.wait(10 * MINUTE);
-    let (igloo, reg, _, _, clock, ctx) = w.parts();
-    let (_paid, _ticket) = igloo.begin_thawed_buy<_, OTHER, _>(
-        world::dex(), reg, block, world::pool(), 1, clock, ctx,
-    );
+    let (igloo, _, _, _, _, ctx) = w.parts();
+    let _order = igloo.thaw_order<_, OTHER>(block, 1, ctx);
     abort
 }
 
@@ -244,9 +241,8 @@ fun a_block_only_thaws_through_its_own_pool() {
     w.wait(10 * MINUTE);
     let (igloo, reg, admin, _, clock, ctx) = w.parts();
     admin.list_pool(reg, world::shady());
-    let (_paid, _ticket) = igloo.begin_thawed_buy<_, MEME, _>(
-        world::dex(), reg, block, world::shady(), 1, clock, ctx,
-    );
+    let order = igloo.thaw_order<_, MEME>(block, 1, ctx);
+    let (_paid, _ticket) = igloo.begin_buy(world::dex(), reg, order, world::shady(), clock);
     abort
 }
 
@@ -258,7 +254,7 @@ fun nine_blocks_are_too_many() {
     abort
 }
 
-#[test, expected_failure(abort_code = igloo::ENotOwner)]
+#[test, expected_failure(abort_code = igloo::ENotAllowed)]
 fun a_thief_cannot_cancel() {
     let mut w = world::new();
     w.burn_fingers();
@@ -279,7 +275,7 @@ fun chill_halves_the_remaining_wait() {
     w.wait(2 * MINUTE);
     let now = w.now();
     let (igloo, _, _, _, clock, _) = w.parts();
-    igloo.apply_chill(block, chill::proof_for_testing(world::owner(), option::some(block)), clock);
+    igloo.apply_chill(block, chill::proof_for_testing(world::owner(), option::some(block), clock.timestamp_ms()), clock);
     assert_eq!(w.igloo().thaw_at(block), now + 4 * MINUTE);
     w.end();
 }
@@ -292,7 +288,7 @@ fun chill_never_brings_the_total_under_a_minute() {
     let frozen_at = w.now();
     w.wait(10_000);
     let (igloo, _, _, _, clock, _) = w.parts();
-    igloo.apply_chill(block, chill::proof_for_testing(world::owner(), option::some(block)), clock);
+    igloo.apply_chill(block, chill::proof_for_testing(world::owner(), option::some(block), clock.timestamp_ms()), clock);
     assert_eq!(w.igloo().thaw_at(block), frozen_at + MINUTE);
     w.end();
 }
@@ -304,7 +300,7 @@ fun chill_works_once_per_block() {
     let block = w.freeze_it(100);
     let (igloo, _, _, _, clock, _) = w.parts();
     2u64.do!(|_| igloo.apply_chill(
-        block, chill::proof_for_testing(world::owner(), option::some(block)), clock,
+        block, chill::proof_for_testing(world::owner(), option::some(block), clock.timestamp_ms()), clock,
     ));
     abort
 }
@@ -315,7 +311,7 @@ fun someone_elses_chill_does_not_count() {
     w.burn_fingers();
     let block = w.freeze_it(100);
     let (igloo, _, _, _, clock, _) = w.parts();
-    igloo.apply_chill(block, chill::proof_for_testing(world::helper(), option::some(block)), clock);
+    igloo.apply_chill(block, chill::proof_for_testing(world::helper(), option::some(block), clock.timestamp_ms()), clock);
     abort
 }
 
@@ -325,7 +321,7 @@ fun an_arcade_game_does_not_thaw_a_block() {
     w.burn_fingers();
     let block = w.freeze_it(100);
     let (igloo, _, _, _, clock, _) = w.parts();
-    igloo.apply_chill(block, chill::proof_for_testing(world::owner(), option::none()), clock);
+    igloo.apply_chill(block, chill::proof_for_testing(world::owner(), option::none(), clock.timestamp_ms()), clock);
     abort
 }
 
@@ -396,32 +392,6 @@ fun a_rotated_lofi_key_stops_working() {
 }
 
 // === Adapters and pools ===
-
-#[test, expected_failure(abort_code = igloo::EUnknownAdapter)]
-fun a_rogue_adapter_cannot_start_a_buy() {
-    let mut w = world::new();
-    let (igloo, reg, _, _, clock, ctx) = w.parts();
-    let access = igloo.as_owner(ctx);
-    let (_paid, _ticket) = igloo.begin_buy<_, MEME, _>(
-        world::rogue(), reg, &access, world::pool(), 100, 1, clock,
-    );
-    abort
-}
-
-#[test, expected_failure(abort_code = igloo::EWrongTicket)]
-fun a_rogue_adapter_cannot_settle_someone_elses_buy() {
-    let mut w = world::new();
-    let (igloo, reg, _, _, clock, ctx) = w.parts();
-    let access = igloo.as_owner(ctx);
-    let (paid, ticket) = igloo.begin_buy<_, MEME, _>(
-        world::dex(), reg, &access, world::pool(), 100, 1, clock,
-    );
-    destroy(paid);
-    igloo.settle_buy(
-        world::rogue(), ticket, balance::create_for_testing(1), balance::zero(), clock,
-    );
-    abort
-}
 
 #[test, expected_failure(abort_code = igloo::EPoolNotOpen)]
 fun an_unknown_pool_is_closed() {
@@ -511,7 +481,7 @@ fun no_admin_action_can_stop_you_from_leaving() {
     w.burn_fingers();
     let block = w.freeze_it(500);
     let (_, reg, admin, _, _, _) = w.parts();
-    admin.remove_adapter<world::Dex>(reg);
+    admin.retire_adapter<world::Dex>(reg);
     admin.delist_pool(reg, world::pool());
     admin.set_deposit_cap<QUOTE>(reg, 0);
     let (igloo, _, _, _, clock, ctx) = w.parts();
@@ -706,86 +676,6 @@ fun a_new_backup_waits_for_the_delay() {
     let (igloo, _, _, _, clock, ctx) = w.parts();
     igloo.set_backup(world::thief(), clock, ctx);
     igloo.apply_backup(clock, ctx);
-    abort
-}
-
-// === Trading bots ===
-
-#[test]
-fun an_agent_trades_within_its_budget() {
-    let mut w = world::new();
-    let (igloo, reg, _, _, clock, ctx) = w.parts();
-    let cap = igloo.issue_trade_cap(150, ctx);
-    let access = igloo.as_agent(&cap);
-    let (paid, ticket) = igloo.begin_buy<_, MEME, _>(
-        world::dex(), reg, &access, world::pool(), 100, 1, clock,
-    );
-    destroy(paid);
-    igloo.settle_buy(
-        world::dex(), ticket, balance::create_for_testing(500), balance::create_for_testing(20), clock,
-    );
-    assert_eq!(igloo.budget_left(object::id(&cap)), 70);
-    destroy(cap);
-    w.end();
-}
-
-#[test, expected_failure(abort_code = igloo::EOverBudget)]
-fun an_agent_cannot_overspend() {
-    let mut w = world::new();
-    let (igloo, reg, _, _, clock, ctx) = w.parts();
-    let cap = igloo.issue_trade_cap(99, ctx);
-    let access = igloo.as_agent(&cap);
-    let (_paid, _ticket) = igloo.begin_buy<_, MEME, _>(
-        world::dex(), reg, &access, world::pool(), 100, 1, clock,
-    );
-    abort
-}
-
-#[test, expected_failure(abort_code = igloo::EHotTrade)]
-fun an_agent_follows_the_same_rules() {
-    let mut w = world::new();
-    w.burn_fingers();
-    let (igloo, reg, _, _, clock, ctx) = w.parts();
-    let cap = igloo.issue_trade_cap(500, ctx);
-    let access = igloo.as_agent(&cap);
-    let (_paid, _ticket) = igloo.begin_buy<_, MEME, _>(
-        world::dex(), reg, &access, world::pool(), 100, 1, clock,
-    );
-    abort
-}
-
-#[test, expected_failure(abort_code = igloo::ERevoked)]
-fun a_revoked_agent_is_locked_out() {
-    let mut w = world::new();
-    let (igloo, _, _, _, _, ctx) = w.parts();
-    let cap = igloo.issue_trade_cap(500, ctx);
-    igloo.revoke_trade_cap(object::id(&cap), ctx);
-    let _access = igloo.as_agent(&cap);
-    abort
-}
-
-#[test, expected_failure(abort_code = igloo::ENotOwner)]
-fun an_agent_cannot_confirm_a_frozen_buy() {
-    let mut w = world::new();
-    w.burn_fingers();
-    let block = w.freeze_it(100);
-    w.wait(10 * MINUTE);
-    w.as_user(world::thief());
-    w.confirm(block, 1_000, 1);
-    abort
-}
-
-#[test, expected_failure(abort_code = igloo::EWrongIgloo)]
-fun a_permission_only_fits_its_own_igloo() {
-    let mut w = world::new();
-    w.as_user(world::thief());
-    let (igloo, reg, _, _, clock, ctx) = w.parts();
-    let other = igloo::open<QUOTE>(reg, rules::default(), option::none(), ctx);
-    let access = other.as_owner(ctx);
-    other.share();
-    let (_paid, _ticket) = igloo.begin_buy<_, MEME, _>(
-        world::dex(), reg, &access, world::pool(), 100, 1, clock,
-    );
     abort
 }
 

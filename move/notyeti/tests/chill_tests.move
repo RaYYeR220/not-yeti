@@ -139,3 +139,39 @@ fun a_board_that_starts_in_a_wall_cannot_be_stored() {
     admin.add_level(&mut book, 1, 0, 63, vector[1, 2]);
     abort
 }
+
+// === Boards the admin can't add ===
+
+fun add(start: u8, exit: u8, moves: vector<u8>) {
+    let mut sc = ts::begin(PLAYER);
+    registry::init_for_testing(sc.ctx());
+    chill::init_for_testing(sc.ctx());
+    sc.next_tx(PLAYER);
+    let mut book = sc.take_shared<LevelBook>();
+    sc.take_from_sender<AdminCap>().add_level(&mut book, 0, start, exit, moves);
+    abort
+}
+
+#[test, expected_failure(abort_code = chill::EBadLevel)]
+fun a_board_cannot_start_outside_itself() { add(64, 63, vector[1]) }
+
+#[test, expected_failure(abort_code = chill::EBadLevel)]
+fun a_board_cannot_start_on_its_exit() { add(0, 0, vector[1, 3]) }
+
+/// Three boards that are all different need a book with enough of them.
+#[test, expected_failure(abort_code = chill::ENotEnoughLevels)]
+fun a_thin_book_cannot_deal() {
+    let mut sc = ts::begin(@0x0);
+    random::create_for_testing(sc.ctx());
+    sc.next_tx(@0x0);
+    let mut random = sc.take_shared<Random>();
+    random.update_randomness_state_for_testing(
+        0, x"1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F1F", sc.ctx(),
+    );
+    chill::init_for_testing(sc.ctx());
+    sc.next_tx(PLAYER);
+    let book = sc.take_shared<LevelBook>();
+    let clock = clock::create_for_testing(sc.ctx());
+    chill::start_for_testing(&book, option::none(), &random, &clock, sc.ctx());
+    abort
+}

@@ -13,6 +13,8 @@ use sui::vec_set::{Self, VecSet};
 const ENoDepositCap: vector<u8> = b"This coin can't be deposited yet";
 #[error]
 const EUnknownPool: vector<u8> = b"This pool is not in the registry";
+#[error]
+const EUnknownAdapter: vector<u8> = b"This adapter is not in the registry";
 
 public struct REGISTRY has drop {}
 
@@ -23,7 +25,11 @@ public struct LofiCap has key, store { id: UID }
 
 public struct Registry has key {
     id: UID,
-    adapters: VecSet<TypeName>,
+    /// Adapter to "buys allowed". A retired adapter stays here so it can still sell.
+    adapters: VecMap<TypeName, bool>,
+    /// Coins an igloo may use as money. Never a memecoin: buying it would look
+    /// like selling, and sells are never held back.
+    quotes: VecSet<TypeName>,
     /// Pool id to "buys allowed". A delisted pool stays here so it can be sold into.
     pools: Table<ID, bool>,
     /// Coin type to the most an igloo may hold of it right after a deposit.
@@ -35,7 +41,8 @@ fun init(otw: REGISTRY, ctx: &mut TxContext) {
     let lofi = LofiCap { id: object::new(ctx) };
     transfer::share_object(Registry {
         id: object::new(ctx),
-        adapters: vec_set::empty(),
+        adapters: vec_map::empty(),
+        quotes: vec_set::empty(),
         pools: table::new(ctx),
         deposit_caps: vec_map::empty(),
         lofi_cap: object::id(&lofi),
@@ -47,12 +54,21 @@ fun init(otw: REGISTRY, ctx: &mut TxContext) {
 
 // === Admin ===
 
-public fun add_adapter<W: drop>(_: &AdminCap, reg: &mut Registry) {
-    reg.adapters.insert(type_name::with_defining_ids<W>());
+public fun add_adapter<W: drop>(_: &AdminCap, reg: &mut Registry) { reg.set_adapter<W>(true) }
+
+/// Stops new buys through an adapter. Selling through it stays open.
+public fun retire_adapter<W: drop>(_: &AdminCap, reg: &mut Registry) {
+    assert!(reg.can_sell_with<W>(), EUnknownAdapter);
+    reg.set_adapter<W>(false)
 }
 
-public fun remove_adapter<W: drop>(_: &AdminCap, reg: &mut Registry) {
-    reg.adapters.remove(&type_name::with_defining_ids<W>());
+public fun allow_quote<Q>(_: &AdminCap, reg: &mut Registry) {
+    reg.quotes.insert(type_name::with_defining_ids<Q>());
+}
+
+/// Igloos that are already open keep working.
+public fun disallow_quote<Q>(_: &AdminCap, reg: &mut Registry) {
+    reg.quotes.remove(&type_name::with_defining_ids<Q>());
 }
 
 public fun list_pool(_: &AdminCap, reg: &mut Registry, pool: ID) {
@@ -81,8 +97,17 @@ public fun rotate_lofi_cap(_: &AdminCap, reg: &mut Registry, ctx: &mut TxContext
 
 // === Reads ===
 
-public fun is_adapter<W: drop>(reg: &Registry): bool {
+public fun can_buy_with<W: drop>(reg: &Registry): bool {
+    let w = type_name::with_defining_ids<W>();
+    reg.adapters.contains(&w) && reg.adapters[&w]
+}
+
+public fun can_sell_with<W: drop>(reg: &Registry): bool {
     reg.adapters.contains(&type_name::with_defining_ids<W>())
+}
+
+public fun is_quote<Q>(reg: &Registry): bool {
+    reg.quotes.contains(&type_name::with_defining_ids<Q>())
 }
 
 public fun can_buy(reg: &Registry, pool: ID): bool {
@@ -101,6 +126,12 @@ public fun deposit_cap<T>(reg: &Registry): u64 {
 
 public fun is_active_lofi(reg: &Registry, cap: &LofiCap): bool {
     reg.lofi_cap == object::id(cap)
+}
+
+fun set_adapter<W: drop>(reg: &mut Registry, buys: bool) {
+    let w = type_name::with_defining_ids<W>();
+    if (reg.adapters.contains(&w)) { reg.adapters.remove(&w); };
+    reg.adapters.insert(w, buys);
 }
 
 public(package) fun uid(reg: &Registry): &UID { &reg.id }

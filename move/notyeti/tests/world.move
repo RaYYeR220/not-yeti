@@ -3,7 +3,7 @@
 #[test_only, allow(deprecated_usage)]
 module notyeti::world;
 
-use notyeti::igloo::{Self, Igloo};
+use notyeti::igloo::{Self, Igloo, TradeCap};
 use notyeti::registry::{Self, Registry, AdminCap, LofiCap};
 use notyeti::rules::{Self, Rules};
 use sui::balance;
@@ -43,6 +43,7 @@ public fun new_with(r: Rules): World {
     let lofi = sc.take_from_sender<LofiCap>();
     admin.add_adapter<Dex>(&mut reg);
     admin.list_pool(&mut reg, pool());
+    admin.allow_quote<QUOTE>(&mut reg);
     admin.set_deposit_cap<QUOTE>(&mut reg, 5_000);
     admin.set_deposit_cap<MEME>(&mut reg, 5_000);
     let mut clock = clock::create_for_testing(sc.ctx());
@@ -84,10 +85,8 @@ public fun igloo(w: &World): &Igloo<QUOTE> { &w.igloo }
 public fun buy(w: &mut World, amount: u64, out: u64) { buy_at(w, pool(), amount, out, 1, 0) }
 
 public fun buy_at(w: &mut World, pool: ID, amount: u64, out: u64, min_out: u64, refund: u64) {
-    let access = w.igloo.as_owner(w.sc.ctx());
-    let (paid, ticket) = w.igloo.begin_buy<_, MEME, _>(
-        Dex {}, &w.reg, &access, pool, amount, min_out, &w.clock,
-    );
+    let order = w.igloo.buy_order<_, MEME>(w.igloo.as_owner(w.sc.ctx()), pool, amount, min_out);
+    let (paid, ticket) = w.igloo.begin_buy(Dex {}, &w.reg, order, pool, &w.clock);
     paid.destroy_for_testing();
     w.igloo.settle_buy(
         Dex {}, ticket, balance::create_for_testing(out), balance::create_for_testing(refund), &w.clock,
@@ -97,10 +96,8 @@ public fun buy_at(w: &mut World, pool: ID, amount: u64, out: u64, min_out: u64, 
 public fun sell(w: &mut World, amount: u64, out: u64) { sell_at(w, pool(), amount, out, 1, 0) }
 
 public fun sell_at(w: &mut World, pool: ID, amount: u64, out: u64, min_out: u64, refund: u64) {
-    let access = w.igloo.as_owner(w.sc.ctx());
-    let (paid, ticket) = w.igloo.begin_sell<_, MEME, _>(
-        Dex {}, &w.reg, &access, pool, amount, min_out, &w.clock,
-    );
+    let order = w.igloo.sell_order<_, MEME>(w.igloo.as_owner(w.sc.ctx()), pool, amount, min_out);
+    let (paid, ticket) = w.igloo.begin_sell(Dex {}, &w.reg, order, pool, &w.clock);
     paid.destroy_for_testing();
     w.igloo.settle_sell(
         Dex {}, ticket, balance::create_for_testing(out), balance::create_for_testing(refund), &w.clock,
@@ -109,17 +106,42 @@ public fun sell_at(w: &mut World, pool: ID, amount: u64, out: u64, min_out: u64,
 
 public fun freeze_it(w: &mut World, amount: u64): ID {
     let access = w.igloo.as_owner(w.sc.ctx());
-    w.igloo.freeze_buy<_, MEME>(&w.reg, &access, pool(), amount, &w.clock, w.sc.ctx())
+    w.igloo.freeze_buy<_, MEME>(&w.reg, access, pool(), amount, &w.clock, w.sc.ctx())
 }
 
 public fun confirm(w: &mut World, block: ID, out: u64, min_out: u64) {
-    let (paid, ticket) = w.igloo.begin_thawed_buy<_, MEME, _>(
-        Dex {}, &w.reg, block, pool(), min_out, &w.clock, w.sc.ctx(),
-    );
+    let order = w.igloo.thaw_order<_, MEME>(block, min_out, w.sc.ctx());
+    let (paid, ticket) = w.igloo.begin_buy(Dex {}, &w.reg, order, pool(), &w.clock);
     paid.destroy_for_testing();
     w.igloo.settle_buy(
         Dex {}, ticket, balance::create_for_testing(out), balance::zero(), &w.clock,
     );
+}
+
+/// A bot with its own key, trading in this igloo.
+public fun hire(w: &mut World, budget: u64): TradeCap { w.igloo.issue_trade_cap(budget, w.sc.ctx()) }
+
+public fun agent_buy(w: &mut World, cap: &TradeCap, amount: u64, out: u64, refund: u64) {
+    let order = w.igloo.buy_order<_, MEME>(w.igloo.as_agent(cap), pool(), amount, 1);
+    let (paid, ticket) = w.igloo.begin_buy(Dex {}, &w.reg, order, pool(), &w.clock);
+    paid.destroy_for_testing();
+    w.igloo.settle_buy(
+        Dex {}, ticket, balance::create_for_testing(out), balance::create_for_testing(refund), &w.clock,
+    );
+}
+
+public fun agent_sell(w: &mut World, cap: &TradeCap, amount: u64, out: u64, refund: u64) {
+    let order = w.igloo.sell_order<_, MEME>(w.igloo.as_agent(cap), pool(), amount, 1);
+    let (paid, ticket) = w.igloo.begin_sell(Dex {}, &w.reg, order, pool(), &w.clock);
+    paid.destroy_for_testing();
+    w.igloo.settle_sell(
+        Dex {}, ticket, balance::create_for_testing(out), balance::create_for_testing(refund), &w.clock,
+    );
+}
+
+public fun agent_freeze(w: &mut World, cap: &TradeCap, amount: u64): ID {
+    let access = w.igloo.as_agent(cap);
+    w.igloo.freeze_buy<_, MEME>(&w.reg, access, pool(), amount, &w.clock, w.sc.ctx())
 }
 
 public fun check(w: &World, amount: u64): u8 { w.igloo.check<_, MEME>(amount, &w.clock) }
