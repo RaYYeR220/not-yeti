@@ -52,13 +52,18 @@ export function useQuote(o: { market: Market; side: "buy" | "sell"; amount: bigi
   return { shown: data ?? null, fresh: data && !isPlaceholderData && amount === o.amount ? data : null, error };
 }
 
-/** Sends one transaction, then refreshes everything it could have changed. */
+/**
+ * Sends one transaction, then refreshes everything it could have changed. `sent`
+ * runs before the refresh: what it refreshes may be the very thing on screen.
+ */
 export function useSend() {
   const kit = useDAppKit(), owner = useOwner(), cache = useQueryClient();
-  return useMutation<Sent, Error, { build(tx: Transaction): void; anyway?: boolean }>({
-    mutationFn: ({ build, anyway }) => {
+  return useMutation<Sent, Error, { build(tx: Transaction): void; anyway?: boolean; sent?(): void }>({
+    mutationFn: async ({ build, anyway, sent }) => {
       if (!owner) throw new Error("Sign in first");
-      return send({ client, address: owner, sign: (transaction) => kit.signTransaction({ transaction }) }, build, { anyway });
+      const done = await send({ client, address: owner, sign: (transaction) => kit.signTransaction({ transaction }) }, build, { anyway });
+      sent?.();
+      return done;
     },
     onSettled: () => Promise.all(["igloo", "games", "quote", "past"].map((key) => cache.invalidateQueries({ queryKey: [key] }))),
   });

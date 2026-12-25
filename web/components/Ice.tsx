@@ -102,8 +102,10 @@ export function Game({ game, now, hurry, onDone }: {
   return (
     <Run boards={boards} solved={solved} startedAt={game.startedAt} now={now} onSolved={setSolved}>
       <Button primary busy={finish.isPending}
-        onClick={() => finish.mutate({ build: (tx) => act.finishGame(tx, { session: game.id, moves: solved, hurry }) },
-          { onSuccess: () => { dropRun(localStorage, game.id); onDone(); } })}>
+        onClick={() => finish.mutate({
+          build: (tx) => act.finishGame(tx, { session: game.id, moves: solved, hurry }),
+          sent: () => { dropRun(localStorage, game.id); onDone(); },
+        })}>
         {finish.isPending ? "Sui is replaying your moves" : hurry ? "Halve the wait" : "Put it on Sui"}
       </Button>
       <Problem error={finish.error ?? again.error} />

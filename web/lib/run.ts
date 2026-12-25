@@ -7,8 +7,8 @@ export interface Run {
   startedAt: number;
 }
 
-/** The contract wants a game to take at least this long. */
-export const MIN_RUN_MS = 60_000;
+/** The contract wants a game to take at least a minute. The rest is for its clock, which runs a moment behind. */
+export const MIN_RUN_MS = 61_500;
 export const BOARDS = 3;
 
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
