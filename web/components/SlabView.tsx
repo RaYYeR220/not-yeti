@@ -12,9 +12,10 @@ export function SlabView({ label, left }: { label: string; left: number }) {
   useEffect(() => {
     const s = slab.current = new Slab(canvas.current!);
     const layout = () => {
-      const { width, height } = box.current!.getBoundingClientRect();
+      if (!box.current) return; // the fonts can arrive after the card is gone
+      const { width, height } = box.current.getBoundingClientRect();
       if (!width) return;
-      s.layout(width, height, label, { ink: ink(), font: getComputedStyle(box.current!).fontFamily });
+      s.layout(width, height, label, { ink: ink(), font: getComputedStyle(box.current).fontFamily });
       s.draw(now.current, ink());
     };
     const resize = new ResizeObserver(layout);

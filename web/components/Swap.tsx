@@ -27,7 +27,7 @@ export function Swap({ igloo, markets }: { igloo: IglooState; markets: Market[] 
 
   const trade = useSend(), force = useSend();
   const minOut = fresh ? withSlippage(fresh.amountOut, bps) : 0n;
-  const settle = { onSuccess: () => setText("") };
+  const settle = { onSuccess: () => { setText(""); force.reset(); } };
   const busy = trade.isPending || force.isPending;
   const change = (next: () => void) => { next(); trade.reset(); force.reset(); };
   const refused = force.error instanceof Refusal && force.error.digest ? force.error : null;
@@ -98,7 +98,7 @@ export function Swap({ igloo, markets }: { igloo: IglooState; markets: Market[] 
       {refused
         ? <p className="refused" role="status">The contract said: “{refused.message}.” Nothing was bought. <Proof digest={refused.digest!}>See it on Sui</Proof></p>
         : <Problem error={force.error ?? trade.error ?? (size ? quote.error : null)} />}
-      {trade.data && !busy && <p className="ok" role="status">Done. <Proof digest={trade.data.digest}>See it on Sui</Proof></p>}
+      {trade.data && !busy && !text && <p className="ok" role="status">Done. <Proof digest={trade.data.digest}>See it on Sui</Proof></p>}
       {side === "sell" && <p className="fine">Sells are never frozen.</p>}
     </section>
   );
