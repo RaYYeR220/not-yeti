@@ -26,13 +26,13 @@ const FRAMEWORK = new Set([
 ].map((t) => { const [pkg, ...rest] = t.split("::"); return [normalizeSuiAddress(pkg!), ...rest].join("::"); }));
 
 /**
- * Decides whether the sponsor pays for this transaction, and returns its sender.
+ * Decides whether the sponsor pays for this transaction, and returns its sender and budget.
  *
  * The sponsor signs the whole transaction, so anything here that could reach the
  * sponsor's own money has to be refused: the gas coin, withdrawals from the
  * sponsor's balance, a budget without a ceiling, a signature that never expires.
  */
-export function vet(bytes: Uint8Array, p: Policy): { sender: string } {
+export function vet(bytes: Uint8Array, p: Policy): { sender: string; budget: bigint } {
   const no = (why: string) => { throw new NotSponsored(why); };
   if (bytes.length > MAX_BYTES) no("This transaction is too large");
   let data: ReturnType<Transaction["getData"]>;
@@ -74,7 +74,7 @@ export function vet(bytes: Uint8Array, p: Policy): { sender: string } {
     }
   }
   if (!relevant) no("This has nothing to do with Not Yeti");
-  return { sender };
+  return { sender, budget: BigInt(gas.budget!) };
 }
 
 function mentionsGasCoin(value: unknown): boolean {

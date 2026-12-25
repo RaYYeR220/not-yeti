@@ -24,14 +24,15 @@ const bytes = await tx.build() as Uint8Array<ArrayBuffer>;
 const { signature } = await trader.signTransaction(bytes);
 
 /** A network that says how much this transaction would store, and remembers what was sent. */
-function network(storageCost: bigint, storageRebate = 0n) {
+function network(storageCost: bigint, storageRebate = 0n, o: { fails?: boolean; done?: boolean } = {}) {
   const sent: string[][] = [];
   const client = { core: {
     getChainIdentifier: async () => ({ chainIdentifier: CHAIN }),
     getCurrentSystemState: async () => ({ systemState: { epoch: "100", referenceGasPrice: "1000" } }),
     verifySignature: async (o: { transaction: Uint8Array; signature: string; address: string }) =>
       ({ valid: await isValidTransactionSignature(o.transaction, o.signature, { offline: true, address: o.address }) }),
-    simulateTransaction: async () => ({ Transaction: { effects: { gasUsed: { storageCost: `${storageCost}`, storageRebate: `${storageRebate}` } } } }),
+    getTransaction: async () => { if (!o.done) throw new Error("not found"); return {}; },
+    simulateTransaction: async () => o.fails ? { $kind: "FailedTransaction", FailedTransaction: {} } : ({ $kind: "Transaction", Transaction: { effects: { gasUsed: { storageCost: `${storageCost}`, storageRebate: `${storageRebate}` } } } }),
     executeTransaction: async (o: { signatures: string[] }) => (sent.push(o.signatures), { Transaction: { digest: "done" } }),
   } } as never;
   return { sent, client };
@@ -54,6 +55,24 @@ test("stops a trader who has had enough", async () => {
   const n = network(1n);
   await assert.rejects(pay({ client: n.client, deployment, sponsor, bytes, signature, allows: async (who) => who !== trader.toSuiAddress() }), refuse(/Take a break/));
   assert.equal(n.sent.length, 0);
+});
+
+test("lets a refusal land only on a small budget", async () => {
+  const n = network(0n, 0n, { fails: true });
+  await assert.rejects(pay({ client: n.client, deployment, sponsor, bytes, signature }), refuse(/would fail/));
+  const small = Transaction.from(bytes);
+  small.setGasBudget(10_000_000);
+  const b = await small.build() as Uint8Array<ArrayBuffer>;
+  await pay({ client: n.client, deployment, sponsor, bytes: b, signature: (await trader.signTransaction(b)).signature });
+  assert.equal(n.sent.length, 1);
+});
+
+test("a repeated transaction costs the trader nothing", async () => {
+  const n = network(1n, 0n, { done: true });
+  let asked = 0;
+  const { digest } = await pay({ client: n.client, deployment, sponsor, bytes, signature, allows: async () => (asked++, true) });
+  assert.match(digest, /^\w{40,}$/);
+  assert.deepEqual([asked, n.sent.length], [0, 0]);
 });
 
 test("a stranger's signature doesn't use up the trader's share", async () => {

@@ -16,6 +16,9 @@ export interface PrepareOptions {
 
 const READ_ONLY = new Set(["0x6", "0x8"].map((id) => normalizeSuiAddress(id)));
 
+/** Enough for the contract to say no, too little to store much. */
+export const refusalBudget = (gasPrice: bigint) => gasPrice * 10_000n;
+
 interface NetworkInfo { chain: string; epoch: number; gasPrice: bigint }
 const known = new WeakMap<ClientWithCoreApi, { until: number; info: Promise<NetworkInfo> }>();
 
@@ -67,7 +70,7 @@ async function fillObjects(client: ClientWithCoreApi, tx: Transaction): Promise<
 async function fillGas(client: ClientWithCoreApi, tx: Transaction, o: PrepareOptions) {
   const { chain, epoch, gasPrice } = await networkInfo(client);
   tx.setGasPrice(gasPrice);
-  tx.setGasBudget(10_000_000n + gasPrice * 40_000n);
+  tx.setGasBudget(refusalBudget(gasPrice));
   if (o.sponsor) {
     tx.setExpiration({ ValidDuring: {
       minEpoch: epoch, maxEpoch: epoch + 1, minTimestamp: null, maxTimestamp: null, chain,

@@ -1,5 +1,5 @@
 {
-  "note": "`dev` was used to tune the prompt. `test` was written separately, by someone who hadn't seen the prompt, and was run once.",
+  "note": "`dev` was used to tune the prompt. `test` was written separately, by someone who hadn't seen the prompt, and was run once blind (results/lofi-eval-blind.json). Later edits to the prompt only changed how Lofi talks; results/lofi-eval.json is the same phrases with the current prompt.",
   "dev": [
     ["chasing", "I just want my 40 back"],
     ["chasing", "everyone on CT is buying, I'll miss it"],
