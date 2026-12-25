@@ -95,9 +95,7 @@ public fun add_level(
 ) {
     assert!(start < CELLS && exit < CELLS && start != exit, EBadLevel);
     assert!(!is_wall(walls, start) && !is_wall(walls, exit), EBadLevel);
-    let par = solution.length();
-    assert!(par <= MAX_MOVES, EBadLevel);
-    let level = Level { walls, start, exit, par: par as u8 };
+    let level = Level { walls, start, exit, par: solution.length() as u8 };
     assert!(level.solves(&solution), EBadLevel);
     book.levels.push_back(level);
 }

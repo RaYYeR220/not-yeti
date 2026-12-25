@@ -78,3 +78,9 @@ fun ai_time_over_half_an_hour_is_rejected() { rules::new(0, 1, 100, 60_000, 1_80
 fun zero_calm_buys_is_rejected() { rules::new(0, 0, 100, 60_000, 0, 0); }
 #[test, expected_failure(abort_code = rules::EOutOfBounds)]
 fun more_calm_buys_than_memory_is_rejected() { rules::new(0, 11, 100, 60_000, 0, 0); }
+#[test, expected_failure(abort_code = rules::EOutOfBounds)]
+fun rebuy_window_over_a_day_is_rejected() { rules::new(86_400_001, 1, 100, 60_000, 0, 0); }
+#[test, expected_failure(abort_code = rules::EOutOfBounds)]
+fun a_size_limit_below_the_usual_size_is_rejected() { rules::new(0, 1, 99, 60_000, 0, 0); }
+#[test, expected_failure(abort_code = rules::EOutOfBounds)]
+fun a_size_limit_over_a_hundred_times_is_rejected() { rules::new(0, 1, 10_001, 60_000, 0, 0); }

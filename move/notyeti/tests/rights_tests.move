@@ -4,6 +4,7 @@ module notyeti::rights_tests;
 
 use notyeti::chill;
 use notyeti::igloo::{Self, Igloo};
+use notyeti::registry;
 use notyeti::rules;
 use notyeti::world::{Self, QUOTE, MEME};
 use std::unit_test::{assert_eq, destroy};
@@ -245,5 +246,21 @@ fun lofi_cannot_add_nothing() {
 fun an_unknown_block_cannot_be_confirmed() {
     let mut w = world::new();
     w.confirm(world::pool(), 1, 1);
+    abort 0
+}
+
+#[test, expected_failure(abort_code = igloo::ENoSuchBlock)]
+fun lofi_cannot_add_time_to_an_unknown_block() {
+    let mut w = world::new();
+    let (igloo, reg, _, lofi, clock, _) = w.parts();
+    igloo.lofi_add_time(reg, lofi, world::pool(), 1, clock);
+    abort 0
+}
+
+#[test, expected_failure(abort_code = registry::EUnknownPool)]
+fun an_unlisted_pool_cannot_be_delisted() {
+    let mut w = world::new();
+    let (_, reg, admin, _, _, _) = w.parts();
+    registry::delist_pool(admin, reg, world::shady());
     abort 0
 }

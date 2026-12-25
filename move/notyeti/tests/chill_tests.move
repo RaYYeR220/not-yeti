@@ -175,3 +175,11 @@ fun a_thin_book_cannot_deal() {
     chill::start_for_testing(&book, option::none(), &random, &clock, sc.ctx());
     abort
 }
+
+/// A player gets 64 moves, so a board that needs more could never be won.
+#[test, expected_failure(abort_code = chill::EBadLevel)]
+fun a_board_cannot_need_too_many_moves() {
+    let mut moves = vector::tabulate!(63, |_| 0); // into the wall, going nowhere
+    moves.append(vector[1, 2]);
+    add(0, 63, moves)
+}

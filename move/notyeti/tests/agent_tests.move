@@ -236,3 +236,29 @@ fun a_revoked_permission_opens_nothing() {
     destroy(cap);
     abort
 }
+
+/// The order was fine when it was written, but the owner was faster.
+#[test, expected_failure(abort_code = igloo::ERevoked)]
+fun revoking_stops_a_buy_that_is_already_ordered() {
+    let mut w = world::new();
+    let cap = w.hire(500);
+    let (igloo, reg, _, _, clock, ctx) = w.parts();
+    let access = igloo.as_agent(&cap);
+    let order = igloo.buy_order<_, MEME>(access, world::pool(), 100, 1);
+    igloo.revoke_trade_cap(object::id(&cap), ctx);
+    let (_ticket, _money) = igloo.begin_buy(world::dex(), reg, order, world::pool(), clock);
+    abort
+}
+
+#[test, expected_failure(abort_code = igloo::ERevoked)]
+fun revoking_stops_a_sell_that_is_already_ordered() {
+    let mut w = world::new();
+    let cap = w.hire(500);
+    w.agent_buy(&cap, 100, 500, 0);
+    let (igloo, reg, _, _, clock, ctx) = w.parts();
+    let access = igloo.as_agent(&cap);
+    let order = igloo.sell_order<_, MEME>(access, world::pool(), 100, 1);
+    igloo.revoke_trade_cap(object::id(&cap), ctx);
+    let (_ticket, _coins) = igloo.begin_sell(world::dex(), reg, order, world::pool(), clock);
+    abort
+}
