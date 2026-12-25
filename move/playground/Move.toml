@@ -1,0 +1,4 @@
+[package]
+name = "playground"
+edition = "2024"
+license = "MIT"
