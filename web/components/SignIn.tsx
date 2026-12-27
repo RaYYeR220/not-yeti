@@ -7,6 +7,7 @@ import { act, useSend } from "../lib/hooks.ts";
 import { passkeys, quoteType } from "../lib/kit.ts";
 import { closedByUser } from "../lib/passkey.ts";
 import { duration } from "../lib/words.ts";
+import { Lofi } from "./Lofi.tsx";
 import { Button, Problem } from "./ui.tsx";
 
 export function SignIn() {
@@ -22,7 +23,8 @@ export function SignIn() {
     },
   });
   return (
-    <section className="card gate">
+    <div className="door"><Lofi awake={false} />
+    <section className="card">
       <h1>Come in from the cold</h1>
       <p>Your face, fingerprint or PIN is the key. No seed phrase, no SUI needed, we pay the gas.</p>
       <div className="stack">
@@ -38,7 +40,7 @@ export function SignIn() {
         </>
       )}
       {enter.error && !closedByUser(enter.error) && <Problem error={enter.error} />}
-    </section>
+    </section></div>
   );
 }
 
@@ -52,7 +54,8 @@ export function OpenIgloo() {
   const [pick, setPick] = useState(1), open = useSend();
   const { rules } = TEMPERS[pick]!, tap = act.d.tap;
   return (
-    <section className="card gate">
+    <div className="door"><Lofi awake={false} />
+    <section className="card">
       <h1>Build your igloo</h1>
       <p>It holds your trading money on Sui, and it keeps the rules you pick now, while you're calm.</p>
       <div className="tempers" role="radiogroup" aria-label="How strict">
@@ -71,6 +74,6 @@ export function OpenIgloo() {
       </Button>
       {tap && <p className="fine">PLAY is practice money on Sui testnet. It's worth nothing, the rules are real.</p>}
       <Problem error={open.error} />
-    </section>
+    </section></div>
   );
 }

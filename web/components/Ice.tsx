@@ -14,7 +14,7 @@ export function Ice({ igloo }: { igloo: IglooState }) {
   if (!igloo.ice.length) return null;
   return (
     <section className="ice" aria-label="On ice">
-      <h2>On ice</h2>
+      <h2 className="sr-only">On ice</h2>
       {now !== null && igloo.ice.map((block) => <Block key={block.id} igloo={igloo} block={block} now={now} />)}
     </section>
   );

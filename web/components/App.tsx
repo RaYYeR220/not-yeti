@@ -5,12 +5,15 @@ import Link from "next/link";
 import type { IglooState } from "notyeti";
 import { useState } from "react";
 import { explorer } from "../lib/deployment.ts";
-import { act, useIgloo, useOwner } from "../lib/hooks.ts";
+import { act, useIgloo, useNow, useOwner } from "../lib/hooks.ts";
 import { kit, passkeys, queries } from "../lib/kit.ts";
+import { temper } from "../lib/temper.ts";
 import { short } from "../lib/words.ts";
 import { Diary } from "./Diary.tsx";
 import { Ice } from "./Ice.tsx";
 import { Backup, Bots } from "./Keys.tsx";
+import { Lofi } from "./Lofi.tsx";
+import { Mark } from "./Mark.tsx";
 import { Money } from "./Money.tsx";
 import { Past } from "./Past.tsx";
 import { Rules } from "./Rules.tsx";
@@ -36,7 +39,7 @@ function Door({ room }: { room: Room }) {
   return (
     <>
       <header className="bar">
-        <Link href="/" className="brand">Not Yeti</Link>
+        <Link href="/" className="brand"><Mark />Not Yeti</Link>
         {igloo && (
           <nav aria-label="Rooms">
             {(Object.entries(ROOMS) as [Room, string][]).map(([key, name]) =>
@@ -58,24 +61,25 @@ function Door({ room }: { room: Room }) {
 }
 
 function Inside({ room, igloo }: { room: Room; igloo: IglooState }) {
-  const { markets } = act.d, wallet = useCurrentWallet();
+  const { markets } = act.d, wallet = useCurrentWallet(), now = useNow();
   if (room === "past") return <Past igloo={igloo} />;
   if (room === "diary") return <Diary igloo={igloo} />;
   if (room === "igloo") {
     return <><div><Money igloo={igloo} markets={markets} /><Backup igloo={igloo} /></div><div><Rules igloo={igloo} /><Bots igloo={igloo} markets={markets} /></div></>;
   }
   const alone = wallet?.name === passkeys.name && passkeys.synced === false && !igloo.backup && !igloo.pendingBackup;
+  const hot = igloo.ice.length > 0 || (now !== null && temper(igloo, markets, now, act.typeOf).some((r) => r.hot));
   const stranger = igloo.exits.some((x) => x.by !== igloo.owner);
   return (
     <>
       {(alone || stranger) && (
-        <p className="notice" role="status">
+        <p className={`notice ${stranger ? "hot" : ""}`} role="status">
           {stranger ? "Your backup address is taking money out." : "Your passkey lives on this device only."}{" "}
           <Link href="/app/igloo">{stranger ? "Check it" : "Add a backup address"}</Link>
         </p>
       )}
       <div><Swap igloo={igloo} markets={markets} /></div>
-      <div><Ice igloo={igloo} /><Status igloo={igloo} markets={markets} /></div>
+      <div><Lofi awake={hot} /><Ice igloo={igloo} /><Status igloo={igloo} markets={markets} /></div>
     </>
   );
 }
