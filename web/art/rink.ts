@@ -14,9 +14,9 @@ export interface RinkTheme {
   yeti?: Palette;
 }
 
-export const FROST: RinkTheme = {
-  ice: ["#d9e5df", "#cddbd4", "#bfd0c8"], ink: "15,26,22", exit: "#c8203f",
-  slab: ["#f8fbf9", "#e9f1ec"], slabSide: "#a9bdb3", slabEdge: "#64766e",
+export const DUSK: RinkTheme = {
+  ice: ["#43372f", "#362c26", "#2a221d"], ink: "255,240,238", exit: "#ff8fa3",
+  slab: ["#a3978a", "#867a6e"], slabSide: "#5b5048", slabEdge: "#15110e",
 };
 
 export const column = (cell: number) => cell % SIDE;
@@ -57,7 +57,7 @@ function sheet(c: CanvasRenderingContext2D, size: number, t: RinkTheme) {
   c.lineCap = "round";
   for (let i = 0; i < 26; i++) {
     const x = size * random(), y = size * random(), a = random() * 6.3, length = size * (0.15 + 0.4 * random()), bend = (random() - 0.5) * size * 0.12;
-    c.strokeStyle = `rgba(255,255,255,${0.12 + 0.2 * random()})`;
+    c.strokeStyle = `rgba(${t.ink},${0.04 + 0.08 * random()})`;
     c.lineWidth = 0.6 + 0.5 * random();
     c.beginPath();
     c.moveTo(x, y);

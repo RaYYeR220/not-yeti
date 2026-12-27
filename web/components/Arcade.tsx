@@ -8,7 +8,7 @@ import { Run } from "./Run.tsx";
 import { Button } from "./ui.tsx";
 
 /** The same game as on Sui, for free: no wallet, nothing sent, nothing stored. */
-export function Arcade() {
+export function Arcade({ shy }: { shy?: boolean }) {
   const [round, setRound] = useState<{ boards: Puzzle[]; startedAt: number } | null>(null);
   const [solved, setSolved] = useState<Dir[][]>([]), [now, setNow] = useState(0), [took, setTook] = useState(0);
   const start = () => {
@@ -25,7 +25,7 @@ export function Arcade() {
   const moves = useMemo(() => solved.reduce((n, m) => n + m.length, 0), [solved]);
   if (!round) return <div className="run"><div className="rink" /></div>;
   return (
-    <Run key={round.startedAt} boards={round.boards} solved={solved} startedAt={round.startedAt} now={now}
+    <Run key={round.startedAt} boards={round.boards} solved={solved} startedAt={round.startedAt} now={now} shy={shy}
       onSolved={(all) => { setSolved(all); if (all.length === round.boards.length) setTook(Date.now() - round.startedAt); }}>
       <p className="run-won">{moves} moves in {countdown(Math.max(took, 0))}. In the app that halves the wait on a frozen buy.</p>
       <div className="row"><Button primary onClick={start}>Three more</Button></div>

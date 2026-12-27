@@ -1,7 +1,7 @@
 "use client";
 import { type Board as Puzzle, type Dir, DOWN, LEFT, RIGHT, slide, UP } from "notyeti/board";
 import { useCallback, useEffect, useImperativeHandle, useRef, type Ref } from "react";
-import { column, drawRink, FROST, lofiSprites, row, type RinkTheme, type Sprite } from "../art/rink.ts";
+import { column, drawRink, DUSK, lofiSprites, row, type RinkTheme, type Sprite } from "../art/rink.ts";
 
 const KEYS: Record<string, Dir> = {
   ArrowUp: UP, ArrowRight: RIGHT, ArrowDown: DOWN, ArrowLeft: LEFT, w: UP, d: RIGHT, s: DOWN, a: LEFT,
@@ -14,8 +14,10 @@ const FOOT = 0.86;
 export interface BoardHandle { push(dir: Dir): void; restart(): void }
 
 /** One ice puzzle. Lofi slides until something stops him; he has to stop on the exit. */
-export function Board({ board, onMove, onSolved, onPassed, locked = false, theme = FROST, ref }: {
-  board: Puzzle; locked?: boolean; theme?: RinkTheme; ref?: Ref<BoardHandle>;
+export function Board({ board, onMove, onSolved, onPassed, locked = false, shy = false, theme = DUSK, ref }: {
+  board: Puzzle; locked?: boolean;
+  /** Takes arrow keys only after a click on it, so the page around it still scrolls. */
+  shy?: boolean; theme?: RinkTheme; ref?: Ref<BoardHandle>;
   onMove?(moves: Dir[]): void;
   onSolved?(moves: Dir[]): void;
   /** He slid across the exit without stopping. */
@@ -100,7 +102,7 @@ export function Board({ board, onMove, onSolved, onPassed, locked = false, theme
       g.marks.forEach(([from, to], i) => scratch(c, from, to, unit, 0.2 + (0.6 * (i + 1)) / g.marks.length));
       pose = !g.slide && Math.floor(time / 120) % 34 === 0 ? sprites.blink : sprites[lean]!;
       const ground = (y + FOOT) * unit;
-      c.fillStyle = `rgba(${theme.ink},.2)`;
+      c.fillStyle = "rgba(0,0,0,.3)";
       c.beginPath();
       c.ellipse((x + 0.5) * unit, ground - unit * 0.01, unit * 0.4, unit * 0.06, 0, 0, 7);
       c.fill();
@@ -121,12 +123,13 @@ export function Board({ board, onMove, onSolved, onPassed, locked = false, theme
     const onKey = (e: KeyboardEvent) => {
       const dir = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
       if (dir === undefined || e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest?.("input, textarea, select")) return;
+      if (shy && !frame.current!.contains(document.activeElement)) return;
       e.preventDefault();
       push(dir);
     };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
-  }, [push]);
+  }, [push, shy]);
 
   const finger = useRef<{ x: number; y: number } | null>(null);
   return (
@@ -166,7 +169,7 @@ function passes(from: number, to: number, cell: number): boolean {
 /** Two blades leave two lines. */
 function scratch(c: CanvasRenderingContext2D, from: number, to: number, unit: number, alpha: number) {
   const vertical = column(from) === column(to);
-  c.strokeStyle = `rgba(255,255,255,${alpha})`;
+  c.strokeStyle = `rgba(255,240,238,${alpha * 0.7})`;
   c.lineWidth = Math.max(1, unit * 0.018);
   c.lineCap = "round";
   for (const side of [-1, 1]) {

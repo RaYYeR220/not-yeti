@@ -13,8 +13,8 @@ const PADS: [Dir, string, string][] = [[LEFT, "←", "Left"], [UP, "↑", "Up"],
  * Three boards in a row. `now` and `startedAt` share one clock: the network's
  * for a game on Sui, the computer's for a free one.
  */
-export function Run({ boards, solved, startedAt, now, onSolved, children }: {
-  boards: Puzzle[]; solved: Dir[][]; startedAt: number; now: number;
+export function Run({ boards, solved, startedAt, now, shy, onSolved, children }: {
+  boards: Puzzle[]; solved: Dir[][]; startedAt: number; now: number; shy?: boolean;
   onSolved(moves: Dir[][]): void;
   /** Shown once all three are solved and the minute is over. */
   children?: React.ReactNode;
@@ -34,7 +34,7 @@ export function Run({ boards, solved, startedAt, now, onSolved, children }: {
   return (
     <div className="run">
       <Board
-        ref={handle} key={shown} board={boards[shown]!} locked={done || shown !== at}
+        ref={handle} key={shown} board={boards[shown]!} locked={done || shown !== at} shy={shy}
         onMove={(m) => { setMoves(m.length); if (m.length === 64) setHint("That's 64 moves. Start this board over."); }}
         onPassed={() => setHint("He slid right over it. He has to stop there.")}
         onSolved={(m) => onSolved([...solved, m])}
@@ -42,7 +42,7 @@ export function Run({ boards, solved, startedAt, now, onSolved, children }: {
       <div className="run-bar">
         <p>
           <b>{done ? "All three clear" : `Board ${at + 1} of ${BOARDS}`}</b>
-          <span>{done ? "" : hint ?? (moves ? `${moves} ${moves === 1 ? "move" : "moves"}` : "Stop Lofi on the red square.")}</span>
+          <span>{done ? "" : hint ?? (moves ? `${moves} ${moves === 1 ? "move" : "moves"}` : "Stop Lofi on the pink square.")}</span>
         </p>
         <Button className="quiet" disabled={done || !moves} onClick={() => { handle.current?.restart(); setHint(null); }}>Start over</Button>
       </div>

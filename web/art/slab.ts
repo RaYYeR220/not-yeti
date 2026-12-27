@@ -1,3 +1,4 @@
+import { FROST, ROSE } from "./ice.ts";
 import { rng } from "./yeti.ts";
 
 /** Where the fractures run through a slab, top to bottom. */
@@ -24,7 +25,7 @@ export class Slab {
     [this.#width, this.#height] = [width, height];
     this.#canvas.width = width * this.#density;
     this.#canvas.height = height * this.#density;
-    this.#ice = this.#layer((c) => ice(c, width, height, t.ink));
+    this.#ice = this.#layer((c) => ice(c, width, height));
     this.#label = this.#layer((c) => {
       let size = Math.min(height * 0.42, 30);
       c.font = `500 ${size}px ${t.font}`;
@@ -58,9 +59,14 @@ export class Slab {
       }
       c.drawImage(this.#ice, 0, 0, w, h);
     });
-    c.strokeStyle = `rgba(${ink},.66)`;
+    c.strokeStyle = `rgb(${ROSE})`;
     c.lineWidth = 1.25;
     c.strokeRect(0.6, 0.6, edge - 0.6, h - 1.2);
+    c.strokeStyle = `rgba(${FROST},.95)`;
+    c.beginPath();
+    c.moveTo(0, 0.6);
+    c.lineTo(edge, 0.6);
+    c.stroke();
   }
 
   #layer(paint: (c: CanvasRenderingContext2D) => void) {
@@ -84,12 +90,12 @@ export class Slab {
   }
 }
 
-function ice(c: CanvasRenderingContext2D, w: number, h: number, ink: string) {
-  const random = rng(23);
+function ice(c: CanvasRenderingContext2D, w: number, h: number) {
+  const random = rng(23), white = (a: number) => `rgba(${FROST},${a})`;
   const sheen = c.createLinearGradient(0, 0, 0, h);
-  sheen.addColorStop(0, "rgba(255,255,255,.82)");
-  sheen.addColorStop(0.45, "rgba(255,255,255,.26)");
-  sheen.addColorStop(1, "rgba(255,255,255,.7)");
+  sheen.addColorStop(0, `rgba(${ROSE},.42)`);
+  sheen.addColorStop(0.45, `rgba(${ROSE},.16)`);
+  sheen.addColorStop(1, `rgba(${ROSE},.34)`);
   c.fillStyle = sheen;
   c.fillRect(0, 0, w, h);
   c.lineCap = "round";
@@ -101,22 +107,22 @@ function ice(c: CanvasRenderingContext2D, w: number, h: number, ink: string) {
     c.stroke();
   };
   for (const [top, bottom] of CUTS) {
-    line(`rgba(${ink},.3)`, 0.9, [w * top, 0], [w * bottom, h]);
-    line("rgba(255,255,255,.9)", 1, [w * top + 1.2, 0], [w * bottom + 1.2, h]);
+    line("rgba(25,21,18,.5)", 1, [w * top + 1.2, 0], [w * bottom + 1.2, h]);
+    line(white(0.75), 0.9, [w * top, 0], [w * bottom, h]);
   }
   for (let i = 0; i < 9; i++) {
     const down = random() > 0.5, y = down ? 0 : h, way = down ? 1 : -1, x = w * random();
     const x1 = x + (random() - 0.5) * 46, y1 = y + way * h * (0.2 + 0.25 * random());
-    line(`rgba(${ink},.15)`, 0.8, [x, y], [x1, y1], [x1 + (random() - 0.5) * 60, y1 + way * h * (0.1 + 0.3 * random())]);
+    line(white(0.3), 0.8, [x, y], [x1, y1], [x1 + (random() - 0.5) * 60, y1 + way * h * (0.1 + 0.3 * random())]);
   }
   for (let i = 0; i < 46; i++) {
     const size = 0.7 + random() * random() * 2.4;
     c.beginPath();
     c.ellipse(w * random(), h * (0.55 + 0.42 * Math.sqrt(random())), size * 1.5, size * 0.75, 0, 0, 7);
-    c.strokeStyle = `rgba(${ink},.24)`;
+    c.strokeStyle = white(0.4);
     c.lineWidth = 0.7;
     c.stroke();
-    c.fillStyle = "rgba(255,255,255,.7)";
+    c.fillStyle = white(0.14);
     c.fill();
   }
 }
