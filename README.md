@@ -8,7 +8,7 @@ On 27 and 28 December 2024, 800 wallets bought LOFI on Cetus. 39 of them bought 
 
 Trade checkers look at the coin. Not Yeti looks at the person buying it.
 
-[Open the app](https://not-yeti.vercel.app/app) · [Play a board](https://not-yeti.vercel.app/play) · [Docs](https://not-yeti.vercel.app/docs)
+[Open the app](https://not-yeti.vercel.app/app) · [Play a board](https://not-yeti.vercel.app/play) · [Docs](https://not-yeti.vercel.app/docs) · [Review it in five minutes](JUDGES.md) · [Proof](PROOF.md) · [Claims](CLAIMS.md)
 
 You need a browser with a fingerprint, a face or a PIN. No wallet, no SUI, no seed phrase. It runs on Sui testnet with practice money.
 
@@ -89,6 +89,7 @@ If you put it online, limit how often one visitor can ask your sponsor to pay. W
 ## Check it
 
 ```sh
+npm run verify                             # our transactions, looked up on Sui, no keys needed
 npm test                                   # SDK and app
 cd move/notyeti && sui move test           # core
 cd move/notyeti_cetus && sui move test -e mock

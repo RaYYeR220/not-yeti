@@ -10,6 +10,7 @@
     "test": "npm test -w sdk && npm test -w web",
     "typecheck": "npm run typecheck -w sdk && npm run typecheck -w mcp && npm run typecheck -w web",
     "levels": "node scripts/make-levels.ts",
-    "check:docs": "node scripts/check-docs.ts"
+    "check:docs": "node scripts/check-docs.ts",
+    "verify": "node scripts/verify.ts"
   }
 }

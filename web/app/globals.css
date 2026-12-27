@@ -130,7 +130,7 @@ summary { cursor: pointer; }
 .write label { display: grid; gap: 6px; }
 .write .button { justify-self: start; }
 .page { display: grid; gap: 6px; padding: 14px 0; border-top: 1px solid var(--line); }
-.page header { display: flex; justify-content: space-between; color: var(--soft); font-size: 16px; }
+.page header { display: flex; align-items: center; justify-content: space-between; color: var(--soft); font-size: 16px; }
 
 .sheet { border: 0; padding: 0; background: var(--card); color: var(--ink); border-radius: var(--radius); width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; }
 .sheet::backdrop { background: rgba(12, 9, 7, .72); }
