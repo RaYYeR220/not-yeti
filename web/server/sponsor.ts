@@ -48,7 +48,9 @@ export function vet(bytes: Uint8Array, p: Policy): { sender: string; budget: big
   if (!gas.budget || BigInt(gas.budget) > p.maxBudget) no("The gas budget is too high");
   if (!gas.price || BigInt(gas.price) > p.gasPrice) no("The gas price is above the network's own");
 
-  const until = data.expiration?.$kind === "ValidDuring" ? data.expiration.ValidDuring : null;
+  // Two kinds with the same limits. Nodes fill in the second one, which also names the validators that may propose it.
+  const end = data.expiration;
+  const until = end?.$kind === "ValidDuring" ? end.ValidDuring : end?.$kind === "Validity" ? end.Validity : null;
   if (!until || until.chain !== p.chain) no("Wrong network");
   if (until!.maxEpoch === null || Number(until!.maxEpoch) > p.epoch + 1) no("The transaction has to expire within a day or so");
 

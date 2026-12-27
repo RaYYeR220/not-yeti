@@ -92,6 +92,15 @@ test("won't sign for another payer", () => refused(/assigned to the sponsor/, (t
 test("won't lock its own coins", () => refused(/not from coins/, (tx) =>
   tx.setGasPayment([{ objectId: id(60), version: 1, digest: CHAIN }])));
 
+/** What testnet nodes fill in by themselves: the same limits, plus which validators may bring it forward. */
+const byNode = (maxEpoch: number, chain = CHAIN) => ({ Validity: {
+  minEpoch: 100, maxEpoch, minTimestamp: null, maxTimestamp: null, chain, nonce: 1, allowedProposers: { epoch: 100, proposers: [21, 31, 50] },
+} });
+test("signs with the expiry a node fills in", async () => {
+  assert.equal(vet(await bytes((tx) => tx.setExpiration(byNode(101))), policy).sender, TRADER);
+});
+test("won't sign a node-style expiry that lasts", () => refused(/expire/, (tx) => tx.setExpiration(byNode(400))));
+test("won't sign a node-style expiry for another network", () => refused(/network/, (tx) => tx.setExpiration(byNode(101, "4btiuiMPvEENsttpZC7CZ53DruC3MAgfznDbASZ7DR6S"))));
 test("won't sign something that lasts", () => refused(/expire/, (tx) =>
   tx.setExpiration({ ValidDuring: { minEpoch: 100, maxEpoch: 400, minTimestamp: null, maxTimestamp: null, chain: CHAIN, nonce: 1 } })));
 
