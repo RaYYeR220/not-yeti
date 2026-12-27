@@ -61,7 +61,8 @@ await call("freeze", { coin: "SNOW", amount: "50" }, /^Frozen for 10 min/);
 await call("freeze", { coin: "SNOW", amount: "101" }, /above the agent's budget/, true);
 await call("trade", { side: "sell", coin: "SNOW", amount: "1000" }, /^Done/);
 await call("trade", { side: "sell", coin: "SNOW", amount: "150000" }, /only sell what it bought/, true);
-await call("look", {}, /may still spend 100 PLAY.*50 PLAY into SNOW, 10 min left/s);
+// Selling at a loss after freezing makes the frozen buy wait until that loss is an hour old.
+await call("look", {}, /may still spend 100 PLAY.*50 PLAY into SNOW, 60 min left/s);
 // The owner changes their mind about the agent.
 const { cap } = (await new Reads(client, act).igloo(owner.toSuiAddress(), quoteType))!.agents[0]!;
 await asOwner((tx) => act.revokeCap(tx, { igloo, quoteType, cap }));
