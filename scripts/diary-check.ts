@@ -6,7 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
-import { SessionKey } from "@mysten/seal";
+import { NoAccessError, SealClient, SessionKey } from "@mysten/seal";
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
 import { Transaction } from "@mysten/sui/transactions";
 import { prepare } from "../sdk/src/index.ts";
@@ -45,9 +45,18 @@ console.log(`✓ what Walrus holds is unreadable (${stored.length} bytes)`);
 assert.deepEqual(await diary.read(found!, await key(writer)), entry);
 console.log("✓ the writer reads it back");
 
-const refused = await diary.read(found!, await key(stranger)).then(() => null, (e: Error) => e);
-assert(refused, "a stranger read the diary");
-console.log(`✓ a stranger is refused: ${refused.constructor.name}: ${refused.message}`);
+const no = (attempt: Promise<unknown>) => attempt.then(() => null, (e: Error) => e);
+const wrongKey = await no(diary.read(found!, await key(stranger)));
+assert.match(wrongKey?.message ?? "", /Only the writer/);
+console.log("✓ a stranger's own keys don't open it");
+
+// The real attack: a stranger asks the key servers for the writer's key.
+const seal = new SealClient({ suiClient: client, serverConfigs: d.diary!.servers, verifyKeyServers: false });
+const refused = await no(seal.fetchKeys({
+  ids: [me], txBytes: await diary.approval(me), sessionKey: await key(stranger), threshold: d.diary!.threshold,
+}));
+assert(refused instanceof NoAccessError, `expected the key servers to refuse, got ${refused}`);
+console.log(`✓ the key servers won't give a stranger the writer's: ${refused.message}`);
 
 writeFileSync(new URL(`../results/diary-${network}.json`, import.meta.url), JSON.stringify({
   at: new Date().toISOString(), writer: me, digest, ...page, strangerRefusedWith: `${refused.constructor.name}: ${refused.message}`,

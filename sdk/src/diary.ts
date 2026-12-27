@@ -49,19 +49,23 @@ export const numberToBlob = (blob: bigint | string): string =>
 export class Diary {
   readonly config: DiaryConfig;
   readonly #client: ClientWithCoreApi;
-  readonly #seal: SealClient;
+  /** A Seal client remembers the keys it was given, so every session gets its own. */
+  readonly #opened = new WeakMap<SessionKey, SealClient>();
   readonly #fetch: typeof fetch;
 
   constructor(client: ClientWithCoreApi, config: DiaryConfig, o: { fetch?: typeof fetch } = {}) {
     this.config = config;
     this.#client = client;
-    this.#seal = new SealClient({ suiClient: client, serverConfigs: config.servers, verifyKeyServers: false });
     this.#fetch = o.fetch ?? ((...args) => fetch(...args));
+  }
+
+  #seal() {
+    return new SealClient({ suiClient: this.#client, serverConfigs: this.config.servers, verifyKeyServers: false });
   }
 
   /** Encrypts an entry in the browser and uploads it. The transaction from `keep` makes it findable. */
   async upload(owner: string, entry: Entry): Promise<{ blobId: string; untilEpoch: number }> {
-    const { encryptedObject } = await this.#seal.encrypt({
+    const { encryptedObject } = await this.#seal().encrypt({
       threshold: this.config.threshold, packageId: this.config.package, id: normalizeSuiAddress(owner), data: encodeEntry(entry),
     });
     const { publisher, epochs } = this.config;
@@ -113,7 +117,13 @@ export class Diary {
     if (response.status === 404) throw new Error("This page has faded: its storage ran out");
     if (!response.ok) throw new Error(`Walrus didn't return the page (${response.status})`);
     const data = new Uint8Array(await response.arrayBuffer());
-    return decodeEntry(await this.#seal.decrypt({ data, sessionKey: key, txBytes: await this.approval(key.getAddress()) }));
+    const seal = this.#opened.get(key) ?? this.#seal();
+    this.#opened.set(key, seal);
+    const txBytes = await this.approval(key.getAddress());
+    // With somebody else's session the servers hand out the wrong keys, and the Seal client rejects with nothing at all.
+    return decodeEntry(await seal.decrypt({ data, sessionKey: key, txBytes }).catch((error) => {
+      throw error ?? new Error("Only the writer can read this page");
+    }));
   }
 
   /** What the key servers run to decide whether this owner may read. */

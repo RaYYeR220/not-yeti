@@ -26,5 +26,27 @@
   "tap": {
     "package": "0x457d535c6439b706cdc20b2e6d2f76a807e87a39939c4ea3b361b20260cd5122",
     "object": "0x02f56b05ba9f5617355a20cceea08282cae1593a91fc2ba4e76dacc98a555a76"
+  },
+  "diary": {
+    "package": "0xc276a8b4be6975b1c6919110a9698b8c757dca23f39fe10f81ced4820329a6d8",
+    "servers": [
+      {
+        "objectId": "0xb012378c9f3799fb5b1a7083da74a4069e3c3f1c93de0b27212a5799ce1e1e98",
+        "aggregatorUrl": "https://seal-aggregator-testnet.mystenlabs.com",
+        "weight": 1
+      },
+      {
+        "objectId": "0x6068c0acb197dddbacd4746a9de7f025b2ed5a5b6c1b1ab44dade4426d141da2",
+        "weight": 1
+      },
+      {
+        "objectId": "0x5466b7df5c15b508678d51496ada8afab0d6f70a01c10613123382b1b8131007",
+        "weight": 1
+      }
+    ],
+    "threshold": 2,
+    "publisher": "https://publisher.walrus-testnet.walrus.space",
+    "aggregator": "https://aggregator.walrus-testnet.walrus.space",
+    "epochs": 53
   }
 }

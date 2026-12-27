@@ -1,0 +1,8 @@
+{
+  "at": "2026-12-27T15:31:51.631Z",
+  "writer": "0x1638e01a869e116054d0f49ae7d1f56d0a81b2cec400f84cfbffe1edffe69a2d",
+  "digest": "2AUHwaAUCiqzufbTXVXu1NYPa3anNmLGFtPJCfCA5pAq",
+  "blobId": "O90aqgE4d7tZRKvBhmIMpQzrs7t3j6UGsRKq5Tmh_q8",
+  "untilEpoch": 676,
+  "strangerRefusedWith": "NoAccessError: User does not have access to one or more of the requested keys"
+}
