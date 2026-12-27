@@ -40,3 +40,18 @@ export async function send(signer: Signer, tx: Transaction) {
   }
   return t;
 }
+
+interface Change { type: string; packageId?: string; objectType?: string; objectId?: string }
+export type Published = ReturnType<typeof published>;
+/** Reads what `sui client publish --json` printed: the package id, and the objects it made by the end of their type. */
+export function published(file: string) {
+  const text = readFileSync(file, "utf8");
+  const changes: Change[] = JSON.parse(text.slice(text.indexOf("{"))).objectChanges;
+  const id = changes.find((c) => c.type === "published")!.packageId!;
+  const made = (type: string) => {
+    const hit = changes.find((c) => c.type === "created" && c.objectType?.endsWith(type));
+    if (!hit) throw new Error(`${type} not found in ${file}`);
+    return hit.objectId!;
+  };
+  return { id, made };
+}

@@ -1,17 +1,17 @@
 /**
  * Prepares a freshly published testnet deployment: approves the Cetus adapter
- * and locks its code, opens a PLAY/SNOW pool, locks the diary package for good, stores the
- * ice boards, and writes deployments/testnet.json.
+ * and locks its code, opens a PLAY/SNOW pool, stores the ice boards, and writes
+ * deployments/testnet.json. The diary is added afterwards by setup-diary.ts.
  *
- *   LOFI=0x… node scripts/setup.ts core.json adapter.json playground.json diary.json
+ *   LOFI=0x… node scripts/setup.ts core.json adapter.json playground.json
  *
- * The four files are what `sui client publish --json` printed. LOFI is the
+ * The three files are what `sui client publish --json` printed. LOFI is the
  * address of the service that may add waiting time.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { Transaction } from "@mysten/sui/transactions";
 import type { Deployment } from "../sdk/src/index.ts";
-import { adminKey, client, deploymentFile, network, send } from "./env.ts";
+import { adminKey, deploymentFile, network, published, send, type Published } from "./env.ts";
 
 if (network !== "testnet") throw new Error("The playground lives on testnet only");
 const CETUS = {
@@ -23,23 +23,9 @@ const TICK_SPACING = 200; // the 1% fee tier
 const UNIT = 1_000_000_000n;
 const POOL_PLAY = 20_000n * UNIT, POOL_SNOW = 20_000_000n * UNIT; // 0.001 PLAY each
 
-interface Change { type: string; packageId?: string; objectType?: string; objectId?: string }
-type Published = ReturnType<typeof published>;
-const published = (file: string) => {
-  const text = readFileSync(file, "utf8");
-  const changes: Change[] = JSON.parse(text.slice(text.indexOf("{"))).objectChanges;
-  const id = changes.find((c) => c.type === "published")!.packageId!;
-  const made = (type: string) => {
-    const hit = changes.find((c) => c.type === "created" && c.objectType?.endsWith(type));
-    if (!hit) throw new Error(`${type} not found in ${file}`);
-    return hit.objectId!;
-  };
-  return { id, made };
-};
-
 const files = process.argv.slice(2);
-if (files.length !== 4) throw new Error("Usage: setup.ts core.json adapter.json playground.json diary.json");
-const [core, adapter, play, diary] = files.map(published) as [Published, Published, Published, Published];
+if (files.length !== 3) throw new Error("Usage: setup.ts core.json adapter.json playground.json");
+const [core, adapter, play] = files.map(published) as [Published, Published, Published];
 const admin = adminKey();
 const me = admin.toSuiAddress();
 const PLAY = `${play.id}::play::PLAY`, SNOW = `${play.id}::snow::SNOW`;
@@ -90,8 +76,6 @@ for (const l of levels) {
 }
 // The adapter may follow Cetus to a new version, but its own code can never change.
 tx.moveCall({ target: "0x2::package::only_dep_upgrades", arguments: [tx.object(adapter.made("::package::UpgradeCap"))] });
-// Whoever can upgrade the diary could let themselves read it. So nobody can.
-tx.moveCall({ target: "0x2::package::make_immutable", arguments: [tx.object(diary.made("::package::UpgradeCap"))] });
 // Handed over as a party object: one owner, but the network orders its uses, so
 // Lofi can answer several traders at once without locking it.
 tx.moveCall({
@@ -110,19 +94,6 @@ const out: Deployment = {
     base: { type: SNOW, symbol: "SNOW", decimals: 9 },
   }],
   tap: { package: play.id, object: tap },
-  diary: {
-    package: diary.id,
-    // Any two of the three open a page. The first one is itself a committee, three of five.
-    servers: [
-      { objectId: "0xb012378c9f3799fb5b1a7083da74a4069e3c3f1c93de0b27212a5799ce1e1e98", aggregatorUrl: "https://seal-aggregator-testnet.mystenlabs.com", weight: 1 },
-      { objectId: "0x6068c0acb197dddbacd4746a9de7f025b2ed5a5b6c1b1ab44dade4426d141da2", weight: 1 }, // Ruby Nodes
-      { objectId: "0x5466b7df5c15b508678d51496ada8afab0d6f70a01c10613123382b1b8131007", weight: 1 }, // NodeInfra
-    ],
-    threshold: 2,
-    publisher: "https://publisher.walrus-testnet.walrus.space",
-    aggregator: "https://aggregator.walrus-testnet.walrus.space",
-    epochs: 53,
-  },
 };
 writeFileSync(deploymentFile, JSON.stringify(out, null, 2) + "\n");
 console.log(`written   ${deploymentFile}`);
