@@ -99,10 +99,14 @@ const beforeTimePasses = gate(2);
 
 const trader = new Story("trader"), keeper = new Story("keeper");
 const bot = new Ed25519Keypair(), thief = new Ed25519Keypair();
-{
+// Both stories together burn about 0.07 SUI. The rest is headroom for gas budgets.
+const float = 300_000_000n, { balance: { balance: left } } = await client.getBalance({ owner: sponsor.toSuiAddress() });
+if (BigInt(left) < float) {
   const tx = new Transaction();
-  const [coin] = tx.splitCoins(tx.gas, [1_000_000_000]);
-  tx.moveCall({ target: "0x2::coin::send_funds", typeArguments: ["0x2::sui::SUI"], arguments: [coin!, tx.pure.address(sponsor.toSuiAddress())] });
+  tx.moveCall({
+    target: "0x2::coin::send_funds", typeArguments: ["0x2::sui::SUI"],
+    arguments: [tx.coin({ balance: float - BigInt(left) }), tx.pure.address(sponsor.toSuiAddress())],
+  });
   await send(admin, tx);
 }
 

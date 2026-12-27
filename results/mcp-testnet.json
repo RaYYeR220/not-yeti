@@ -1,0 +1,96 @@
+{
+  "at": "2026-12-27T15:05:27.043Z",
+  "igloo": "0x779dd9a6b6fa415a7dc30e20b27ebb56c212440d8cfd9bdf3931db8cb6a653f0",
+  "log": [
+    {
+      "tool": "look",
+      "input": {},
+      "refused": false,
+      "answer": "Balances: 1000 PLAY, 0 SNOW\nThis agent may still spend 250 PLAY, and sell only what it bought: nothing yet.\nA buy is frozen for 10 min if the coin was sold at a loss in the last 60 min, if it would be buy number 2 or later within an hour, or if it's over 3x the usual size.\nNothing is frozen."
+    },
+    {
+      "tool": "trade",
+      "input": {
+        "side": "buy",
+        "coin": "SNOW",
+        "amount": "100"
+      },
+      "refused": false,
+      "answer": "Done: 100 PLAY for about 95657.162891 SNOW. Transaction CPqJLCtrwzT4HpBns8pMSCtGXpLAUyszNZdhFjx5DGm5"
+    },
+    {
+      "tool": "quote",
+      "input": {
+        "side": "buy",
+        "coin": "SNOW",
+        "amount": "50"
+      },
+      "refused": false,
+      "answer": "50 PLAY gives about 47481.192652 SNOW. The rules would stop this buy: there were already too many buys in the last hour. It can only be frozen."
+    },
+    {
+      "tool": "trade",
+      "input": {
+        "side": "buy",
+        "coin": "SNOW",
+        "amount": "50"
+      },
+      "refused": true,
+      "answer": "Not yeti: there were already too many buys in the last hour. Use \"freeze\" to put this buy on ice; only the owner can confirm it later."
+    },
+    {
+      "tool": "freeze",
+      "input": {
+        "coin": "SNOW",
+        "amount": "50"
+      },
+      "refused": false,
+      "answer": "Frozen for 10 min. The owner decides after that. Transaction D3vVeEgzRQ2uop4BxNntnqm4hTfrD2ecCygbS79HGQzi"
+    },
+    {
+      "tool": "freeze",
+      "input": {
+        "coin": "SNOW",
+        "amount": "101"
+      },
+      "refused": true,
+      "answer": "This trade is above the agent's budget"
+    },
+    {
+      "tool": "trade",
+      "input": {
+        "side": "sell",
+        "coin": "SNOW",
+        "amount": "1000"
+      },
+      "refused": false,
+      "answer": "Done: 1000 SNOW for about 1.029542 PLAY. Transaction 3PMLZYF5BJjzUmVierKAhkmGtN8JYcJ1webTy2PmtBoc"
+    },
+    {
+      "tool": "trade",
+      "input": {
+        "side": "sell",
+        "coin": "SNOW",
+        "amount": "150000"
+      },
+      "refused": true,
+      "answer": "An agent can only sell what it bought"
+    },
+    {
+      "tool": "look",
+      "input": {},
+      "refused": false,
+      "answer": "Balances: 851.029542 PLAY, 94657.162891 SNOW\nThis agent may still spend 100 PLAY, and sell only what it bought: 94657.162891 SNOW.\nA buy is frozen for 10 min if the coin was sold at a loss in the last 60 min, if it would be buy number 2 or later within an hour, or if it's over 3x the usual size.\nFrozen buys:\n- 50 PLAY into SNOW, 10 min left"
+    },
+    {
+      "tool": "trade",
+      "input": {
+        "side": "buy",
+        "coin": "SNOW",
+        "amount": "1"
+      },
+      "refused": true,
+      "answer": "The owner hasn't given this agent a trading permission, or took it back"
+    }
+  ]
+}
