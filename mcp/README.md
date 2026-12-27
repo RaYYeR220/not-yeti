@@ -15,6 +15,7 @@ Lets an AI agent trade from your igloo. It gets a budget and your rules, and it 
       "env": {
         "NOTYETI_KEY": "suiprivkey…",
         "NOTYETI_OWNER": "0x… (your address)",
+        "NOTYETI_NETWORK": "testnet",
         "NOTYETI_SITE": "https://not-yeti.vercel.app"
       }
     }
@@ -31,4 +32,4 @@ Lets an AI agent trade from your igloo. It gets a budget and your rules, and it 
 
 The agent can't withdraw, change a rule, confirm a frozen buy, or sell coins you had before. Those aren't checks in this server. The contract refuses them.
 
-Leave out `NOTYETI_SITE` and the agent pays its own gas.
+`NOTYETI_NETWORK` is `testnet` or `mainnet`. Leave out `NOTYETI_SITE` and the agent pays its own gas.

@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { ClientWithCoreApi } from "@mysten/sui/client";
 import type { Signer } from "@mysten/sui/cryptography";
 import { Transaction } from "@mysten/sui/transactions";
-import { Actions, formatAmount, parseAmount, Reads, refusal, refusalFrom, type Deployment, type Market, type Reason } from "notyeti";
+import { Actions, confirmFrom, formatAmount, parseAmount, Reads, refusal, refusalFrom, type Deployment, type Market, type Reason } from "notyeti";
 import { z } from "zod";
 
 export interface AgentConfig {
@@ -71,8 +71,9 @@ export function createServer(c: AgentConfig): McpServer {
     const r = state.rules;
     const ice = state.ice.map((b) => {
       const m = act.market(b.coinType);
-      const wait = Math.max(0, Math.ceil((b.thawAt - now) / 60_000));
-      return `- ${formatAmount(b.amount, m.quote.decimals)} ${m.quote.symbol} into ${m.base.symbol}, ${wait ? `${wait} min left` : "waiting for the owner"}`;
+      const from = now < b.confirmBy ? confirmFrom(state, b) : null, wait = Math.ceil(((from ?? 0) - now) / 60_000);
+      const status = from === null ? "too late to confirm, the owner can cancel it" : wait > 0 ? `${wait} min left` : "waiting for the owner";
+      return `- ${formatAmount(b.amount, m.quote.decimals)} ${m.quote.symbol} into ${m.base.symbol}, ${status}`;
     });
     return [
       `Balances: ${balance}`,
@@ -125,11 +126,4 @@ export function createServer(c: AgentConfig): McpServer {
     });
 
   return server;
-}
-
-/** Turns a failed transaction into the contract's own sentence. */
-export async function confirmed(client: ClientWithCoreApi, digest: string): Promise<string> {
-  const result = await client.core.waitForTransaction({ digest });
-  if (result.$kind === "FailedTransaction") throw new Error(refusal(result.FailedTransaction.status.error!).message);
-  return digest;
 }

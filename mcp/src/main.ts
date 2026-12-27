@@ -9,9 +9,9 @@ import { readFileSync } from "node:fs";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { SuiGrpcClient } from "@mysten/sui/grpc";
 import { Ed25519Keypair } from "@mysten/sui/keypairs/ed25519";
-import { toBase64 } from "@mysten/sui/utils";
-import { prepare, type Deployment } from "notyeti";
-import { confirmed, createServer } from "./server.ts";
+import { fromBase64 } from "@mysten/sui/utils";
+import { land, prepare, relay, type Deployment } from "notyeti";
+import { createServer } from "./server.ts";
 
 const need = (name: string) => {
   const value = process.env[name];
@@ -26,26 +26,24 @@ const signer = Ed25519Keypair.fromSecretKey(need("NOTYETI_KEY"));
 const sender = signer.toSuiAddress();
 const site = process.env.NOTYETI_SITE;
 
+async function whoPays(url: URL): Promise<string> {
+  const { sponsor } = await fetch(url).then((r) => r.json()).catch(() => ({})) as { sponsor?: string | null };
+  if (!sponsor) throw new Error("The sponsor can't pay right now. Leave out NOTYETI_SITE to pay the gas yourself");
+  return sponsor;
+}
+
 const server = createServer({
   client, deployment, signer, owner: need("NOTYETI_OWNER"),
   async send(tx) {
-    if (!site) {
-      const bytes = await prepare(client, tx, { sender });
-      const { signature } = await signer.signTransaction(bytes);
-      const r = await client.core.executeTransaction({ transaction: bytes, signatures: [signature] });
-      return confirmed(client, (r.Transaction ?? r.FailedTransaction).digest);
-    }
-    const url = new URL("/api/sponsor", site);
-    const { sponsor } = await (await fetch(url)).json() as { sponsor: string };
-    const bytes = await prepare(client, tx, { sender, sponsor });
-    const { signature } = await signer.signTransaction(bytes);
-    const response = await fetch(url, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ transaction: toBase64(bytes), signature }),
-    });
-    const body = await response.json().catch(() => null) as { digest?: string; error?: string } | null;
-    if (!body?.digest) throw new Error(body?.error ?? (response.status === 429 ? "Too many transactions, try again in ten minutes" : "The sponsor didn't answer"));
-    return confirmed(client, body.digest);
+    const url = site && new URL(`/api/sponsor?network=${network}`, site);
+    const sponsor = url ? await whoPays(url) : undefined;
+    const signed = await signer.signTransaction(await prepare(client, tx, { sender, sponsor }));
+    const bytes = fromBase64(signed.bytes);
+    const { digest, refused } = await land(client, bytes, url
+      ? () => relay(url, signed)
+      : () => client.core.executeTransaction({ transaction: bytes, signatures: [signed.signature] }));
+    if (refused) throw new Error(refused.message);
+    return digest;
   },
 });
 await server.connect(new StdioServerTransport());
