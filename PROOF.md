@@ -59,14 +59,14 @@ Two traders and a bot, none of them holding any SUI. A refusal is a transaction 
 | Call | Answer | Transaction |
 |---|---|---|
 | look  | Balances: 1000 PLAY, 0 SNOW |  |
-| trade buy SNOW 100 | Done: 100 PLAY for about 95657.162891 SNOW. | [CPqJLCtrwz](https://suiscan.xyz/testnet/tx/CPqJLCtrwzT4HpBns8pMSCtGXpLAUyszNZdhFjx5DGm5) |
-| quote buy SNOW 50 | 50 PLAY gives about 47481.192652 SNOW. The rules would stop this buy: there were already too many buys in the last hour. It can only be frozen. |  |
+| trade buy SNOW 100 | Done: 100 PLAY for about 90128.638076 SNOW. | [64gRUKWMCU](https://suiscan.xyz/testnet/tx/64gRUKWMCUvhQ3Z4jfgAXukdreXhxhz9riH5XDMNNmCE) |
+| quote buy SNOW 50 | 50 PLAY gives about 44746.561747 SNOW. The rules would stop this buy: there were already too many buys in the last hour. It can only be frozen. |  |
 | trade buy SNOW 50 | **refused:** Not yeti: there were already too many buys in the last hour. Use "freeze" to put this buy on ice; only the owner can confirm it later. |  |
-| freeze SNOW 50 | Frozen for 10 min. The owner decides after that. | [D3vVeEgzRQ](https://suiscan.xyz/testnet/tx/D3vVeEgzRQ2uop4BxNntnqm4hTfrD2ecCygbS79HGQzi) |
+| freeze SNOW 50 | Frozen for 10 min. The owner decides after that. | [6FK7JyWw3E](https://suiscan.xyz/testnet/tx/6FK7JyWw3E77zruWb3Q8Rt3CoyTpd1xDQTjjSy7xsEEu) |
 | freeze SNOW 101 | **refused:** This trade is above the agent's budget |  |
-| trade sell SNOW 1000 | Done: 1000 SNOW for about 1.029542 PLAY. | [3PMLZYF5BJ](https://suiscan.xyz/testnet/tx/3PMLZYF5BJjzUmVierKAhkmGtN8JYcJ1webTy2PmtBoc) |
+| trade sell SNOW 1000 | Done: 1000 SNOW for about 1.092537 PLAY. | [GAQxRGFpSn](https://suiscan.xyz/testnet/tx/GAQxRGFpSnBdDGDjaKyYSfiqwRtR2qGh9koaY2TRwsW5) |
 | trade sell SNOW 150000 | **refused:** An agent can only sell what it bought |  |
-| look  | Balances: 851.029542 PLAY, 94657.162891 SNOW |  |
+| look  | Balances: 851.092537 PLAY, 89128.638076 SNOW |  |
 | trade buy SNOW 1 | **refused:** The owner hasn't given this agent a trading permission, or took it back |  |
 
 ## The diary, 2026-12-27
