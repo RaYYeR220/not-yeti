@@ -15,6 +15,9 @@ export class Refusal extends Error {
   }
 }
 
+/** The firewall counts requests per visitor and answers without us. */
+export const TOO_MANY = "That's a lot at once. Try again in ten minutes";
+
 export interface Sender {
   client: ClientWithCoreApi;
   address: string;
@@ -48,6 +51,7 @@ export async function send(s: Sender, build: (tx: Transaction) => void, { anyway
 
 async function answer<T>(response: Response): Promise<T> {
   const body = await response.json().catch(() => null) as (T & { error?: string }) | null;
+  if (response.status === 429 && !body) throw new Error(TOO_MANY);
   if (!response.ok || !body) throw new Error(body?.error ?? "The server didn't answer. Nothing was sent.");
   return body;
 }

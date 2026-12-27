@@ -1,12 +1,11 @@
 import { isValidPersonalMessageSignature } from "@mysten/sui/verify";
-import { isValidSuiAddress, normalizeSuiAddress } from "@mysten/sui/utils";
+import { isValidSuiAddress } from "@mysten/sui/utils";
 import { Actions, Reads } from "notyeti";
 import { z } from "zod";
 import { deployment } from "@/lib/deployment";
 import { TALK_MS, talkMessage } from "@/lib/talk";
 import { client, key } from "@/server/env";
 import { addMinutes, factsFrom } from "@/server/frozen";
-import { ipKey, within } from "@/server/limit";
 import { askLofi, type LofiSays } from "@/server/lofi";
 
 const Address = z.string().refine(isValidSuiAddress);
@@ -26,14 +25,9 @@ export async function POST(request: Request) {
   if (!parsed.success) return no("Lofi didn't catch that", 400);
   const { owner, block, until, signature, say, history } = parsed.data;
 
-  const tired = () => no("Lofi needs a nap. Try again in ten minutes", 429);
-  if (!(await within(request, `talk:${ipKey(request)}`))) return tired();
   if (until < Date.now() || until > Date.now() + TALK_MS) return no("Sign in to the chat again", 401);
   const known = await isValidPersonalMessageSignature(talkMessage(block, until), signature, { client, address: owner }).catch(() => false);
   if (!known) return no("Only the trader can talk about this buy", 401);
-
-  // Counted per trader, never per block: a stranger can sign for someone else's block.
-  if (!(await within(request, `talk:${normalizeSuiAddress(owner)}`))) return tired();
 
   const quoteType = deployment.markets[0]!.quote.type;
   const [igloo, now] = await Promise.all([reads.igloo(owner, quoteType), reads.now()]);

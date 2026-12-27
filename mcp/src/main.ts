@@ -43,8 +43,8 @@ const server = createServer({
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ transaction: toBase64(bytes), signature }),
     });
-    const body = await response.json() as { digest?: string; error?: string };
-    if (!body.digest) throw new Error(body.error ?? "The sponsor didn't answer");
+    const body = await response.json().catch(() => null) as { digest?: string; error?: string } | null;
+    if (!body?.digest) throw new Error(body?.error ?? (response.status === 429 ? "Too many transactions, try again in ten minutes" : "The sponsor didn't answer"));
     return confirmed(client, body.digest);
   },
 });

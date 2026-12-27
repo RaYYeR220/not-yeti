@@ -41,19 +41,13 @@ const refuse = (why: RegExp) => (e: unknown) => e instanceof NotSponsored && why
 
 test("signs and sends an ordinary transaction", async () => {
   const n = network(MAX_DEPOSIT + 5n, 5n);
-  assert.deepEqual(await pay({ client: n.client, deployment, sponsor, bytes, signature, allows: async () => true }), { digest: "done" });
+  assert.deepEqual(await pay({ client: n.client, deployment, sponsor, bytes, signature }), { digest: "done" });
   assert.equal(n.sent[0]!.length, 2);
 });
 
 test("won't fill up storage that the trader could cash in", async () => {
   const n = network(MAX_DEPOSIT + 1n);
   await assert.rejects(pay({ client: n.client, deployment, sponsor, bytes, signature }), refuse(/stores too much/));
-  assert.equal(n.sent.length, 0);
-});
-
-test("stops a trader who has had enough", async () => {
-  const n = network(1n);
-  await assert.rejects(pay({ client: n.client, deployment, sponsor, bytes, signature, allows: async (who) => who !== trader.toSuiAddress() }), refuse(/Take a break/));
   assert.equal(n.sent.length, 0);
 });
 
@@ -67,18 +61,16 @@ test("lets a refusal land only on a small budget", async () => {
   assert.equal(n.sent.length, 1);
 });
 
-test("a repeated transaction costs the trader nothing", async () => {
+test("a repeated transaction isn't sent or paid for again", async () => {
   const n = network(1n, 0n, { done: true });
-  let asked = 0;
-  const { digest } = await pay({ client: n.client, deployment, sponsor, bytes, signature, allows: async () => (asked++, true) });
+  const { digest } = await pay({ client: n.client, deployment, sponsor, bytes, signature });
   assert.match(digest, /^\w{40,}$/);
-  assert.deepEqual([asked, n.sent.length], [0, 0]);
+  assert.equal(n.sent.length, 0);
 });
 
-test("a stranger's signature doesn't use up the trader's share", async () => {
+test("won't pay on a stranger's signature", async () => {
   const n = network(1n);
-  let asked = 0;
   const { signature: wrong } = await new Ed25519Keypair().signTransaction(bytes);
-  await assert.rejects(pay({ client: n.client, deployment, sponsor, bytes, signature: wrong, allows: async () => (asked++, true) }), refuse(/doesn't match/));
-  assert.equal(asked, 0);
+  await assert.rejects(pay({ client: n.client, deployment, sponsor, bytes, signature: wrong }), refuse(/doesn't match/));
+  assert.equal(n.sent.length, 0);
 });

@@ -34,6 +34,7 @@ function setup(o: { trial?: boolean; final?: boolean; server?: { status: number;
       fetch: (async (_url: string, init?: RequestInit) => {
         if (!init) return Response.json({ sponsor: SPONSOR });
         posted.push(JSON.parse(init.body as string));
+        if (typeof o.server?.body === "string") return new Response(o.server.body, { status: o.server.status });
         return Response.json(o.server?.body ?? { digest: "abc" }, { status: o.server?.status ?? 200 });
       }) as typeof fetch,
     },
@@ -60,4 +61,9 @@ test("a refusal on the chain comes with its digest", async () => {
 test("passes on what the server says", async () => {
   const { sender } = setup({ server: { status: 429, body: { error: "Take a break" } } });
   await assert.rejects(send(sender, nothing), /Take a break/);
+});
+
+test("explains a stop by the firewall, which doesn't speak JSON", async () => {
+  const { sender } = setup({ server: { status: 429, body: "Too Many Requests" } });
+  await assert.rejects(send(sender, () => {}), /That's a lot at once. Try again in ten minutes/);
 });

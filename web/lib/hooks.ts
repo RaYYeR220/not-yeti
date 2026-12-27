@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { IglooState, Market } from "notyeti";
 import { useEffect, useState } from "react";
 import { act, client, history, quoteType, reads } from "./kit.ts";
-import { send, type Sent } from "./send.ts";
+import { send, TOO_MANY, type Sent } from "./send.ts";
 import { TALK_MS, talkMessage } from "./talk.ts";
 
 export const useOwner = () => useCurrentAccount()?.address ?? null;
@@ -105,7 +105,7 @@ export function useTalk(block: string) {
       const body = await response.json().catch(() => null);
       if (!response.ok) {
         setLines(before);
-        throw new Error(body?.error ?? "Lofi didn't answer");
+        throw new Error(body?.error ?? (response.status === 429 ? TOO_MANY : "Lofi didn't answer"));
       }
       setLines([...before, { who: "trader", text }, { who: "lofi", text: body.reply, addedMinutes: body.addedMinutes, digest: body.digest }]);
       if (body.addedMinutes) await cache.invalidateQueries({ queryKey: ["igloo"] });

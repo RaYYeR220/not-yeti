@@ -84,6 +84,8 @@ npm run dev -w web
 
 The front page, the arcade and the docs work without any keys. Trading needs a sponsor, talking to Lofi needs a [Venice](https://venice.ai) key.
 
+If you put it online, limit how often one visitor can ask your sponsor to pay. We use a firewall rule on Vercel: `POST /api/*`, 40 requests in 10 minutes per IP address. The sponsor's balance is the most you can lose, so keep it small.
+
 ## Check it
 
 ```sh
