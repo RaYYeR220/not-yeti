@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DEFAULT_RULES, RULE_BOUNDS, type Rules } from "notyeti";
+import waiting from "../../../results/wait-cost.json" with { type: "json" };
 import levels from "../../../data/levels.json" with { type: "json" };
 import { Mark } from "../../components/Mark.tsx";
 import { deployment as d, explorer } from "../../lib/deployment.ts";
@@ -10,6 +11,7 @@ import "./docs.css";
 
 export const metadata: Metadata = { title: "Docs · Not Yeti", description: "The rules, the ice, the game, the keys, and how to connect a bot or build on the contract." };
 
+const [pump] = waiting;
 const time = (ms: number) => (ms ? duration(ms) : "off");
 const RULES: [keyof Rules, string, (v: number) => string][] = [
   ["rebuyWindowMs", "Buying a coin back after selling it at a loss is hot for", time],
@@ -123,7 +125,7 @@ export default function Docs() {
 
           <h2 id="limits">Honest limits</h2>
           <ul>
-            <li>Waiting isn't free. On a pump day the price can run away, and on 7–8 December 2024 an hour's wait would have cost LOFI buyers 2.2% on average. We don't promise that waiting pays.</li>
+            <li>Waiting isn't free. On a pump day the price can run away, and on 7–8 December 2024 an hour's wait would have cost LOFI buyers {pump!.meanCostPercent}% on average. We don't promise that waiting pays.</li>
             <li>We looked for proof that hot buys do worse and didn't find it in those two days of trades. Not Yeti holds you to your own rules. It doesn't predict prices.</li>
             <li>It only covers the money in the igloo. You can always trade from another wallet.</li>
             <li>The exit delay is for you, not for a thief. Somebody with your key could trade the money away.</li>

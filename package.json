@@ -6,7 +6,10 @@
   "workspaces": ["sdk", "web", "mcp"],
   "engines": { "node": ">=22.18" },
   "scripts": {
+    "dev": "npm run dev -w web",
+    "test": "npm test -w sdk && npm test -w web",
+    "typecheck": "npm run typecheck -w sdk && npm run typecheck -w mcp && npm run typecheck -w web",
     "levels": "node scripts/make-levels.ts",
-    "test:sdk": "npm test -w sdk"
+    "check:docs": "node scripts/check-docs.ts"
   }
 }
