@@ -20,11 +20,12 @@ await send(adminKey(), tx);
 
 const config: DiaryConfig = {
   package: diary.id,
-  // Any two of the three open a page. The first one is itself a committee, three of five.
+  // Any two of the three open a page. Check that a new one lets browsers in: not all of them do.
+  // The first one is itself a committee, three of five.
   servers: [
     { objectId: "0xb012378c9f3799fb5b1a7083da74a4069e3c3f1c93de0b27212a5799ce1e1e98", aggregatorUrl: "https://seal-aggregator-testnet.mystenlabs.com", weight: 1 },
     { objectId: "0x6068c0acb197dddbacd4746a9de7f025b2ed5a5b6c1b1ab44dade4426d141da2", weight: 1 }, // Ruby Nodes
-    { objectId: "0x5466b7df5c15b508678d51496ada8afab0d6f70a01c10613123382b1b8131007", weight: 1 }, // NodeInfra
+    { objectId: "0x4cded1abeb52a22b6becb42a91d3686a4c901cf52eee16234214d0b5b2da4c46", weight: 1 }, // Triton One
   ],
   threshold: 2,
   publisher: "https://publisher.walrus-testnet.walrus.space",
