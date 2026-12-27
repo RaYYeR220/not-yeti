@@ -7,6 +7,11 @@ license = "MIT"
 notyeti = { local = "../notyeti" }
 cetus = { git = "https://github.com/CetusProtocol/cetus-clmm-interface.git", subdir = "sui/cetus_clmm", rev = "cdc396e86b6a5a36e3961facf27e33d192a318cb", rename-from = "cetusclmm" }
 
+# Cetus itself moved to MoveSTL v6, but its interface still names v5, and Sui
+# refuses to publish against a version older than the one Cetus runs on.
+[dep-replacements.mainnet]
+move_stl = { git = "https://github.com/CetusProtocol/move-stl.git", rev = "1afee02902fae750643e5a9d5c7e64932f24ca67", override = true }
+
 # Cetus runs a different package on testnet.
 [dep-replacements.testnet]
 cetus = { git = "https://github.com/CetusProtocol/cetus-clmm-interface.git", subdir = "sui/cetus_clmm", rev = "8e6c00a253417b4cc0805ac185e09aca38c15eb6", rename-from = "cetus_clmm" }
