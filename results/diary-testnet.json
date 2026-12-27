@@ -1,8 +1,8 @@
 {
-  "at": "2026-12-27T15:35:16.778Z",
-  "writer": "0x3cdce98af33db40b0cd4e53446a4d6df6ba22bb317dc29c9ad72ddce0ab69498",
-  "digest": "BxLuJuHmipPZWpDthUBgKKDmH395Mi5EtHLn2XGKERPm",
-  "blobId": "iYHts4nLD5laNLiKTbVVrrUGvU0MC6IW4SrasIrDCBY",
+  "at": "2026-12-27T18:05:29.088Z",
+  "writer": "0xd85fa8989059287d99f5f06a758168d6f46c79606fd86afb93806340b8e67543",
+  "digest": "AH2hsHn5Jcphgw8Ra3ahhd5urNyHsfcExyqK3AUfsy4r",
+  "blobId": "7YZF23_aB-UAhyZjn7C-1BtJyefrj8RZPg-kZ3SZHJE",
   "untilEpoch": 676,
   "strangerRefusedWith": "NoAccessError: User does not have access to one or more of the requested keys"
 }

@@ -1,228 +1,270 @@
 {
   "network": "testnet",
-  "core": "0x0099f807b3de2c15e4e35f482b6b6b8782f50011cc381fdc149039776abe94b1",
-  "at": "2026-12-27T15:03:56.795Z",
+  "core": "0x85ab51c7637cd4a9f9a401b4031a4b06d1449457b19d4a76d2ae561cbd58e8d7",
+  "at": "2026-12-27T17:43:37.763Z",
   "igloos": {
-    "trader": "0x2946232382129eef58869cd390b4ba306d480c0d2b5fdb099f6fdd3e9bb4afd5",
-    "keeper": "0x4e37213332b29f8ddbe7926cd5569a5ffd45931b18469ed3905ba254daef94c1"
+    "trader": "0xa31be6afdf5692418dd524ff4c8320a1480ed0a2c394cf82e04817d3a4a08cb8",
+    "keeper": "0x1287ef09005e155e5390792ccfa7df6077e7d45e66a47b01cb30bc350490ebf5"
   },
   "steps": [
-    {
-      "story": "trader",
-      "step": "open an igloo with 1,000 PLAY",
-      "ok": "went through",
-      "digest": "E1p3RyPq1zVDr33MDcChUpVT8m75jk6R2r2eJPSh1RKt",
-      "gas": 0.010097798
-    },
     {
       "story": "keeper",
       "step": "open an igloo with 1,000 PLAY",
       "ok": "went through",
-      "digest": "DZAraDQbzmaRRB7UdFnz674upBQVkW62NqPPTByNbV8P",
+      "digest": "8UDDbkYMFaJcr74yyB7Fq65MR7Fn5i9uCJTQ32iVff1k",
+      "gas": 0.010097798
+    },
+    {
+      "story": "trader",
+      "step": "open an igloo with 1,000 PLAY",
+      "ok": "went through",
+      "digest": "CyefVdLBA7uf6KYQUZWnFnMUjQfBP6o13N52vVADBr6m",
       "gas": 0.010097798
     },
     {
       "story": "keeper",
       "step": "let a bot spend up to 250 PLAY",
       "ok": "went through",
-      "digest": "6x54WkR8rjpzAsMdsEuEnNC7RrbYdG4U87kzyuYnivSG",
+      "digest": "qZgi3bTXEBFZeeipwmPXkRTt2HR6tFDcAoQMaW6otBM",
       "gas": 0.002847178
     },
     {
       "story": "trader",
       "step": "a buy below the signed minimum",
       "ok": "refused with \"The price moved past your limit\"",
-      "digest": "4NTAFxN4b1QWckwATpF2ueCWawgTfJkqWbRuUAHz8diE",
+      "digest": "8LYdJdWzERSFLnzGUQehUH3stLPpc7PBxbwdD4yAzLQq",
       "gas": 0.001001706
     },
     {
       "story": "keeper",
       "step": "the bot makes a calm buy",
       "ok": "went through",
-      "digest": "6T2J197pkpRcKU4Hn5gsLkxNgijMWdQZNumg1qKE2rgq",
+      "digest": "BS2CH5QgaXaRvYdpUUH2zHhcopv4ij5DzbtuuLC4Pwmv",
       "gas": 0.007408218
     },
     {
       "story": "trader",
       "step": "a calm buy of 100 PLAY",
       "ok": "went through",
-      "digest": "4iZSjusycXBiTKhKVnu76HUZibJ8TDkw7vMWZ22SZAgk",
+      "digest": "3Z4TDJpLx1X7RkEaidCFYy8qyhRbnvx5B88U4xaPLR6A",
       "gas": 0.006762033
-    },
-    {
-      "story": "trader",
-      "step": "sell everything at a small loss",
-      "ok": "went through",
-      "digest": "AbAnZYe1qZwzssiZzVAjWScyAAjmiuGFwU5K1Td1NFVA",
-      "gas": 0.00106261
     },
     {
       "story": "keeper",
       "step": "the bot sells more than it bought",
       "ok": "refused with \"An agent can only sell what it bought\"",
-      "digest": "E9YygEhyH1Jec63xgkHkd2k8Ym1ALG4gGM8msBgiu8S2",
+      "digest": "7VD3iA71ER5kcVhLxXwgtNLfiViymT9r8vB3f1JZGBAk",
+      "gas": 0.001001968
+    },
+    {
+      "story": "trader",
+      "step": "sell everything at a small loss",
+      "ok": "went through",
+      "digest": "6QNr1hzfHywBqAsjHrJoJc43ohdejjGBWvHeLxERkH8z",
+      "gas": 0.00106261
+    },
+    {
+      "story": "keeper",
+      "step": "the bot buys again right away",
+      "ok": "refused with \"Not yeti: this buy breaks your own rules, freeze it first\"",
+      "digest": "5L8qrii3BZu3FFQd2WHNkbLt7hs1ZWoyErAuEZ7evgUa",
       "gas": 0.001001968
     },
     {
       "story": "trader",
       "step": "buy straight back",
       "ok": "refused with \"Not yeti: this buy breaks your own rules, freeze it first\"",
-      "digest": "H6Wn1ChZ15UHiKdneHaRoMQr22PvWLhEX4naHYhdzLpH",
+      "digest": "5ezmqHquDcnJsAsbPv3UfkkVPJ3rf9DCbMRYgGCiK85b",
       "gas": 0.001001718
-    },
-    {
-      "story": "keeper",
-      "step": "the bot buys again right away",
-      "ok": "refused with \"Not yeti: this buy breaks your own rules, freeze it first\"",
-      "digest": "7QZS7Pxu25JMeDL3e3PG9XmiAJxo4kiz2nVq96SM7RSN",
-      "gas": 0.001001968
     },
     {
       "story": "keeper",
       "step": "the bot goes over its budget",
       "ok": "refused with \"This trade is above the agent's budget\"",
-      "digest": "5d5Q9n7FPQC8QYJaKfvPnGKsKbFKgpQaHSXw7e42yFez",
+      "digest": "BAaNyFWKvkN9nd4nQdajxpZ5eLFv2iax6hSH63JNfxjA",
       "gas": 0.001001083
     },
     {
       "story": "trader",
       "step": "freeze the buy and start a game",
       "ok": "went through",
-      "digest": "CReSteJ2NBsGwScTXWQ4S1aHMfGPeGVz3Kmk3HnGT6HD",
+      "digest": "5qRowGXFYwAStnDVGQSooGG22iAxkRDHBhVrdjfaem26",
       "gas": 0.008714673
     },
     {
       "story": "keeper",
       "step": "the bot's hot buy is frozen",
       "ok": "went through",
-      "digest": "7Djxb6CR6uoVuucYKvwZokVXUrVXEp7AaSsQ2WV7ron9",
+      "digest": "EmV7KoLfYhYLTzN9rxHoJjQvNHVXpWzUV8a7ostigoQw",
       "gas": 0.006928922
-    },
-    {
-      "story": "trader",
-      "step": "confirm while frozen",
-      "ok": "refused with \"Not yeti: this ice block is still frozen\"",
-      "digest": "DUoY3P2LQHafj6qmdrtvfATuxYWt2yeEL7Azty27YdEw",
-      "gas": 0.001001718
-    },
-    {
-      "story": "trader",
-      "step": "rush the game",
-      "ok": "refused with \"Slow down: a session takes at least a minute\"",
-      "digest": "JAfGbAqT429rCbXsVaCNWZprUqR9LA9rcPWnZYCQSi7X",
-      "gas": 0.001001226
     },
     {
       "story": "keeper",
       "step": "the bot tries to withdraw",
       "ok": "refused with \"Only the owner or the backup address can do this\"",
-      "digest": "HHdRdGTYrYF8NbpT8yLmRDyaf5MtDUnSsXq1wkuku8Ji",
+      "digest": "95Gb2KH54DLUqw2pax66Pm3kSzhyPH6YBNv9mWRTusoT",
       "gas": 0.001000486
+    },
+    {
+      "story": "trader",
+      "step": "freeze a second one, just in case",
+      "ok": "went through",
+      "digest": "EcCej2zvpsoaFWHup3C4pohRgJzYbxtBqceJvSuZfxjp",
+      "gas": 0.006685473
+    },
+    {
+      "story": "keeper",
+      "step": "sell what the bot bought",
+      "ok": "went through",
+      "digest": "EgDthmtWxKDjLCFG6Vdi7RQEQKSGhwzh5sS591fjcgLp",
+      "gas": 0.001062705
+    },
+    {
+      "story": "trader",
+      "step": "confirm while frozen",
+      "ok": "refused with \"Not yeti: this ice block is still frozen\"",
+      "digest": "BNpxBthjAxRgVmjZHQTunKM3K4AqApmECzWfLyhjSnzd",
+      "gas": 0.001001718
+    },
+    {
+      "story": "keeper",
+      "step": "the bot sells coins it no longer has",
+      "ok": "refused with \"An agent can only sell what it bought\"",
+      "digest": "AKuxmRrMuMaiZKL1ciA88qzzRyxHvSJHHdkXQEKpNGSa",
+      "gas": 0.001001968
+    },
+    {
+      "story": "trader",
+      "step": "rush the game",
+      "ok": "refused with \"Slow down: a session takes at least a minute\"",
+      "digest": "J4SziE5ARdxVKwTYovevKyq8ajb4qxuoWAuEJjRGTBCr",
+      "gas": 0.001001226
     },
     {
       "story": "keeper",
       "step": "take the bot's permission back",
       "ok": "went through",
-      "digest": "HDYrjz45fLQfQLhRynPwo51XLzhBMeogo1BPddbTfTmg",
+      "digest": "F5Kzm1k7FcXziw8sx2aQkWtg6ycdtqrQn5evNmp5XG3W",
       "gas": 0.000042886
     },
     {
       "story": "keeper",
       "step": "the bot tries again",
       "ok": "refused with \"This trading permission was revoked\"",
-      "digest": "HvEvHqQNznbaUVQunUGfq44zMDmVUH7tHcyffjuMHUbu",
+      "digest": "5Q48S9vcGnzwi3TZRFQR9jNcEQysv2f1ifYCSQxBfA3r",
       "gas": 0.001001872
     },
     {
       "story": "keeper",
       "step": "cancel its frozen buy, every coin comes back",
       "ok": "went through",
-      "digest": "9RWU3ddL6hH96zbzXi34LKFui921gNt3EuprfsnipqYA",
+      "digest": "Huy2DUmQ2QwXD8odcAbttz5C52xaMjsFSHpiUK8tAwtd",
       "gas": -0.004926735
     },
     {
       "story": "keeper",
       "step": "ask for softer rules",
       "ok": "went through",
-      "digest": "Hkvu2Ytdar6abNS5iVtrmeeNrMqKE7qmdFrZbHTfwQ98",
+      "digest": "HPvffNwHrkfhjDpbd3yFf6YL4xSr6VZFiFrRV39fCV99",
       "gas": 0.001425991
     },
     {
       "story": "keeper",
       "step": "use them at once",
       "ok": "refused with \"Not yeti: the delay you chose isn't over\"",
-      "digest": "HbicC4wyKJuA8XSK5d3gbMaHDwZwdwyeK5aFbwvpqssf",
+      "digest": "EH14SD8v9cVVh5zShYqnR4vNzqSC9oAsF7rMYDNkhdHx",
       "gas": 0.001000433
     },
     {
       "story": "keeper",
       "step": "a stranger tries to withdraw",
       "ok": "refused with \"Only the owner or the backup address can do this\"",
-      "digest": "HYAbkV5ohhK3pWsDG47pHZMNvieV66R7t8fx1GY9rNzS",
+      "digest": "3vnMfNZ8D7xdZwyQzMTCyPgc8y42bi83RV4YiUfEgtBa",
       "gas": 0.001000433
     },
     {
       "story": "keeper",
       "step": "ask to leave with 500 PLAY",
       "ok": "went through",
-      "digest": "5rbQM5Pfj7NUZBNcJNn2DYs54SpWZQH6ZtunAJuDS2iS",
+      "digest": "CFmzmdBisUPzFwQDustRQTmxgGuVWAsonNHrVandFbsQ",
       "gas": 0.006047115
     },
     {
       "story": "keeper",
       "step": "leave early",
       "ok": "refused with \"Not yeti: the delay you chose isn't over\"",
-      "digest": "96xAKUZmN5my7EeHEKpqxZmrqH6KmEcWpbDtGmQU4uSk",
+      "digest": "DDwesB3Mw37dM3YeQnUUFgP7SNjoYkhvogeptnanWpNJ",
       "gas": 0.001000433
     },
     {
       "story": "trader",
       "step": "send a wrong solution",
       "ok": "refused with \"Lofi didn't stop on the exit\"",
-      "digest": "3EU4Wv6qQSQQzzHYAEojR1muGtnVJxJjVd7YQkWdTNB4",
+      "digest": "GqvYnJSngMUbAKtkR6Me1C36jRZhLxLDp51oqW3pAgZF",
       "gas": 0.001001226
     },
     {
       "story": "trader",
       "step": "solve three boards, the ice melts faster",
       "ok": "went through",
-      "digest": "D89FipPhgWqmDiqZjHPjaXG5GchiFMtBDjByb8PbYhit",
+      "digest": "wgze23Qkbif3K73MR1gCWxDiohLhtV6Tu9DNtkEzW4d",
       "gas": -0.001028334
     },
     {
       "story": "trader",
       "step": "Lofi adds 10 seconds",
       "ok": "went through",
-      "digest": "AoVjCtYagzmLHyD5ZJfSPKkVdp1eH6nmxSXUJwLpGZKA",
+      "digest": "3M6ErQ3wdnPg9c9vdai9sdp5EGZRvCux8gP4JZdquSQe",
       "gas": 0.001000663
     },
     {
       "story": "trader",
       "step": "Lofi asks for more than the owner allowed",
       "ok": "refused with \"Lofi can't add that much time\"",
-      "digest": "CmNbQz1JNL3d1f6iJZr9YwQXeQGnCk6W4AVfDW4NRKFt",
+      "digest": "wiBw31Uqtrt5MqdSmUDm78dpJjiLi9fmwSTv28yFwkR",
       "gas": 0.001000964
     },
     {
       "story": "keeper",
       "step": "leave with 500 PLAY after the delay",
       "ok": "went through",
-      "digest": "GKNbnQfVgzDZ7gn9meaL54idvhNf1dyzBS1ZKdmqZAah",
+      "digest": "9agNhVg1GTLeASX9ULzFWa3PSYRPnoLQWmB5NFTCDELU",
       "gas": -0.002723062
     },
     {
       "story": "keeper",
       "step": "the softer rules are ready now",
       "ok": "went through",
-      "digest": "Dq2gRdPsvAw7dmrn8hwqt4cvvNiqwzqJUD6oHJxB4GfJ",
+      "digest": "EYvSXHJjUiminHY5y5JBJYXrN8EXUTW1UbfqKg1qe82K",
       "gas": 0.000574833
     },
     {
       "story": "trader",
       "step": "confirm the thawed buy at a fresh price",
       "ok": "went through",
-      "digest": "5GZGuRostwE6yMrhq4xzYqCtJKBj7ei1HYVuBUzig9Gg",
+      "digest": "AyN5NpvTQDmGWMqsdgAvzmeiongPtdkCuRDiwUprLbWN",
       "gas": -0.004561098
+    },
+    {
+      "story": "trader",
+      "step": "sell at a loss again",
+      "ok": "went through",
+      "digest": "bjqbQrGMjm7ekdvFBw9tLnwihF5nHWSViotPww6zvZf",
+      "gas": 0.001001828
+    },
+    {
+      "story": "trader",
+      "step": "jump back in with the second frozen buy",
+      "ok": "refused with \"You sold this coin at a loss since: cancel it and freeze it again\"",
+      "digest": "96g78gYJ16nr2XBXwRPwDmd1RGnvvtxU2zUdgSpkncrY",
+      "gas": 0.001001731
+    },
+    {
+      "story": "trader",
+      "step": "cancel it, the money comes back",
+      "ok": "went through",
+      "digest": "AbF3KS2497pSKKNMNjmTfgkMR4MRND6VRG7Y9CrnDkym",
+      "gas": -0.004683547
     }
   ]
 }

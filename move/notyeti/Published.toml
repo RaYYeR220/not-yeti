@@ -4,9 +4,9 @@
 
 [published.testnet]
 chain-id = "4c78adac"
-published-at = "0x0099f807b3de2c15e4e35f482b6b6b8782f50011cc381fdc149039776abe94b1"
-original-id = "0x0099f807b3de2c15e4e35f482b6b6b8782f50011cc381fdc149039776abe94b1"
+published-at = "0x85ab51c7637cd4a9f9a401b4031a4b06d1449457b19d4a76d2ae561cbd58e8d7"
+original-id = "0x85ab51c7637cd4a9f9a401b4031a4b06d1449457b19d4a76d2ae561cbd58e8d7"
 version = 1
 toolchain-version = "1.86.1"
 build-config = { flavor = "sui", edition = "2024" }
-upgrade-capability = "0xd02834067a5bffe2d4730be378ecdd7e02ee5803995700a90116c3badbcc9b50"
+upgrade-capability = "0x6d25f0db4a879fd9e8890fb6cc3f09c02a332543e2eb5b47d25c115b2562e6b5"

@@ -1,6 +1,6 @@
 {
-  "at": "2026-12-27T15:40:10.700Z",
-  "igloo": "0xe4724245c2ae3f544ab5d7899c7d34c8b7e1dbc5513c4a706f8f3c91a178a032",
+  "at": "2026-12-27T18:08:08.746Z",
+  "igloo": "0xa3179edfc5876a967d86bad223618d0e228d3c9801ca0dc213a9ab91d9823089",
   "log": [
     {
       "tool": "look",
@@ -16,7 +16,7 @@
         "amount": "100"
       },
       "refused": false,
-      "answer": "Done: 100 PLAY for about 90128.638076 SNOW. Transaction 64gRUKWMCUvhQ3Z4jfgAXukdreXhxhz9riH5XDMNNmCE"
+      "answer": "Done: 100 PLAY for about 87621.724518 SNOW. Transaction 9Y7noQGXBb61VgH9W27339G3Yh4Qtiq5TuoGcstXjXd2"
     },
     {
       "tool": "quote",
@@ -26,7 +26,7 @@
         "amount": "50"
       },
       "refused": false,
-      "answer": "50 PLAY gives about 44746.561747 SNOW. The rules would stop this buy: there were already too many buys in the last hour. It can only be frozen."
+      "answer": "50 PLAY gives about 43506.24982 SNOW. The rules would stop this buy: there were already too many buys in the last hour. It can only be frozen."
     },
     {
       "tool": "trade",
@@ -45,7 +45,7 @@
         "amount": "50"
       },
       "refused": false,
-      "answer": "Frozen for 10 min. The owner decides after that. Transaction 6FK7JyWw3E77zruWb3Q8Rt3CoyTpd1xDQTjjSy7xsEEu"
+      "answer": "Frozen for 10 min. The owner decides after that. Transaction 2S1fAMKELCvRxZ4aoY8eYQnT4DdJk6uB9yCSw5gVTf9A"
     },
     {
       "tool": "freeze",
@@ -64,7 +64,7 @@
         "amount": "1000"
       },
       "refused": false,
-      "answer": "Done: 1000 SNOW for about 1.092537 PLAY. Transaction GAQxRGFpSnBdDGDjaKyYSfiqwRtR2qGh9koaY2TRwsW5"
+      "answer": "Done: 1000 SNOW for about 1.12372 PLAY. Transaction H6vDPkUwCzpWsBUwpUWPjoZksxptsNQq4cJZ62mDkwLX"
     },
     {
       "tool": "trade",
@@ -80,7 +80,7 @@
       "tool": "look",
       "input": {},
       "refused": false,
-      "answer": "Balances: 851.092537 PLAY, 89128.638076 SNOW\nThis agent may still spend 100 PLAY, and sell only what it bought: 89128.638076 SNOW.\nA buy is frozen for 10 min if the coin was sold at a loss in the last 60 min, if it would be buy number 2 or later within an hour, or if it's over 3x the usual size.\nFrozen buys:\n- 50 PLAY into SNOW, 10 min left"
+      "answer": "Balances: 851.12372 PLAY, 86621.724518 SNOW\nThis agent may still spend 100 PLAY, and sell only what it bought: 86621.724518 SNOW.\nA buy is frozen for 10 min if the coin was sold at a loss in the last 60 min, if it would be buy number 2 or later within an hour, or if it's over 3x the usual size.\nFrozen buys:\n- 50 PLAY into SNOW, 60 min left"
     },
     {
       "tool": "trade",
