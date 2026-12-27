@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { confirmFrom, type IceBlock } from "../src/reads.ts";
 import { CHURN, DEFAULT_RULES, flagsFor, isLoosening, OVERSIZE, reasons, REBUY, RULE_BOUNDS, type Rules } from "../src/rules.ts";
 
 const calm = { lossAgeMs: null, buysLastHour: 0, recentSizes: [], amount: 1n };
@@ -55,4 +56,19 @@ test("limits and flags match rules.move", () => {
   assert.equal(value("HOUR_MS"), RULE_BOUNDS.freezeMs[1]);
   assert.equal(value("MAX_AI_MS"), RULE_BOUNDS.aiMaxMs[1]);
   assert.equal(value("DAY_MS"), RULE_BOUNDS.exitDelayMs[1]);
+});
+
+test("a loss after the freeze holds a frozen buy back, one before it doesn't", () => {
+  const MIN = 60_000;
+  const block = { coinType: "meme", frozenAt: 100 * MIN, thawAt: 110 * MIN, confirmBy: 170 * MIN } as IceBlock;
+  const from = (lastLossAt: number | null, rebuyWindowMs = 60 * MIN) =>
+    confirmFrom({ positions: { meme: { tracked: 0n, cost: 0n, lastLossAt } }, rules: { ...DEFAULT_RULES, rebuyWindowMs } }, block);
+  assert.equal(confirmFrom({ positions: {}, rules: DEFAULT_RULES }, block), block.thawAt);
+  assert.equal(from(null), block.thawAt);
+  assert.equal(from(100 * MIN), block.thawAt);
+  assert.equal(from(100 * MIN + 1), 160 * MIN + 1);
+  assert.equal(from(110 * MIN), null);
+  assert.equal(from(110 * MIN - 1), 170 * MIN - 1);
+  assert.equal(from(105 * MIN, 2 * MIN), block.thawAt);
+  assert.equal(from(105 * MIN, 0), block.thawAt);
 });

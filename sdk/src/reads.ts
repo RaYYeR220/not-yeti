@@ -83,6 +83,16 @@ export interface Session { id: string; player: string; boards: number[]; block: 
 
 const CONFIRM_WINDOW_MS = 3_600_000;
 
+/**
+ * When a frozen buy can be confirmed. Later than its thaw if the coin was sold
+ * at a loss since, and null if that leaves no time to confirm it at all.
+ */
+export function confirmFrom(state: Pick<IglooState, "positions" | "rules">, block: IceBlock): number | null {
+  const lossAt = state.positions[block.coinType]?.lastLossAt ?? null;
+  const at = lossAt !== null && lossAt > block.frozenAt ? Math.max(block.thawAt, lossAt + state.rules.rebuyWindowMs) : block.thawAt;
+  return at < block.confirmBy ? at : null;
+}
+
 /** Reads igloos, games and prices. Uses any Sui client: gRPC or GraphQL. */
 export class Reads {
   readonly client: ClientWithCoreApi;

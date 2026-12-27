@@ -71,13 +71,11 @@ async function fillGas(client: ClientWithCoreApi, tx: Transaction, o: PrepareOpt
   const { chain, epoch, gasPrice } = await networkInfo(client);
   tx.setGasPrice(gasPrice);
   tx.setGasBudget(refusalBudget(gasPrice));
-  if (o.sponsor) {
-    tx.setExpiration({ ValidDuring: {
-      minEpoch: epoch, maxEpoch: epoch + 1, minTimestamp: null, maxTimestamp: null, chain,
-      nonce: crypto.getRandomValues(new Uint32Array(1))[0]!,
-    } });
-  } else {
-    const { objects } = await client.core.listCoins({ owner: o.sender });
-    tx.setGasPayment(objects.map((c) => ({ objectId: c.objectId, version: c.version, digest: c.digest })));
-  }
+  const coins = o.sponsor ? [] : (await client.core.listCoins({ owner: o.sender })).objects;
+  tx.setGasPayment(coins.map((c) => ({ objectId: c.objectId, version: c.version, digest: c.digest })));
+  // No coins: the gas comes from the payer's balance, and such a transaction has to expire.
+  if (!coins.length) tx.setExpiration({ ValidDuring: {
+    minEpoch: epoch, maxEpoch: epoch + 1, minTimestamp: null, maxTimestamp: null, chain,
+    nonce: crypto.getRandomValues(new Uint32Array(1))[0]!,
+  } });
 }
