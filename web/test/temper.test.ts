@@ -15,7 +15,7 @@ test("a new igloo is calm", () => {
   const r = read(igloo([]));
   assert.deepEqual([r.churn!.state, r.churn!.hot], ["0 of 2", null]);
   assert.equal(r.oversize!.state, "Known after 3 more buys");
-  assert.deepEqual([r.rebuy!.state, r.rebuy!.hot], ["Nothing in the last 1 hour", null]);
+  assert.deepEqual([r.rebuy!.state, r.rebuy!.hot], ["Nothing in the last hour", null]);
 });
 
 test("says when the next buy is calm again", () => {

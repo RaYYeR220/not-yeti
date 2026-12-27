@@ -40,7 +40,7 @@ export function temper(igloo: IglooState, markets: Market[], now: number, typeOf
     },
     {
       rule: "rebuy", name: "Sold at a loss",
-      state: !rules.rebuyWindowMs ? "Rule is off" : losses.length ? losses.map(({ m }) => m.base.symbol).join(", ") : `Nothing in the last ${roughly(rules.rebuyWindowMs)}`,
+      state: !rules.rebuyWindowMs ? "Rule is off" : losses.length ? losses.map(({ m }) => m.base.symbol).join(", ") : `Nothing in the last ${roughly(rules.rebuyWindowMs).replace(/^1 /, "")}`,
       hot: losses.length ? losses.map(({ m, left }) => `Buying ${m.base.symbol} back freezes for ${countdown(left)} more`).join(". ") : null,
     },
   ];

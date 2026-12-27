@@ -108,6 +108,7 @@ textarea { width: 100%; resize: vertical; }
 .rule-list .changed select { border-color: var(--ink); }
 .inline { display: flex; flex-wrap: wrap; gap: 8px; }
 .inline > input { flex: 1 1 220px; }
+.bots .inline > input { flex-basis: 100%; }
 .budget { display: flex; align-items: center; gap: 8px; }
 .budget input { width: 90px; }
 .bot { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
