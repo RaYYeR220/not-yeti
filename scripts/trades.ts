@@ -1,14 +1,14 @@
 /**
- * Downloads the LOFI trades that `replay.ts` runs on: everything that touched
- * the Cetus LOFI/SUI pool on mainnet between two checkpoints, from Sui's
- * public GraphQL. Takes about half a minute.
+ * Downloads real LOFI trades: everything that touched the Cetus LOFI/SUI pool on
+ * mainnet between two checkpoints, from Sui's public GraphQL.
  *
- *   node scripts/trades.ts trades.json
+ *   node scripts/trades.ts trades.json                       the two days replay.ts runs on
+ *   node scripts/trades.ts pump.json 88000000 88200000       any other stretch
  */
 import { writeFileSync } from "node:fs";
 
 const POOL = "0xd6918afa64d432b84b48088d165b0dda0b7459463a7d66365f7ff890cae22d2d";
-const FROM = 95_000_000, TO = 95_500_000; // 27 Dec 2024 12:38 to 28 Dec 2024 22:06 UTC
+const TWO_DAYS = [95_000_000, 95_499_968]; // 27 Dec 2024 12:38 to 28 Dec 2024 22:06 UTC
 const PARTS = 48, AT_ONCE = 6;
 const QUERY = `query($pool: SuiAddress!, $after: UInt53, $before: UInt53, $cursor: String) {
   transactions(first: 50, after: $cursor, filter: { affectedObject: $pool, afterCheckpoint: $after, beforeCheckpoint: $before }) {
@@ -41,15 +41,16 @@ async function page(variables: object): Promise<Page> {
   throw new Error("The node didn't answer", { cause: problem });
 }
 
-const [outFile] = process.argv.slice(2);
-if (!outFile) throw new Error("Usage: trades.ts trades.json");
-const rows = new Map<string, Row>(), step = Math.floor((TO - FROM) / PARTS);
-const parts = Array.from({ length: PARTS }, (_, i) => FROM + i * step);
+const [outFile, ...range] = process.argv.slice(2);
+const [from, to] = range.length ? range.map(Number) as [number, number] : TWO_DAYS as [number, number];
+if (!outFile || !(from < to)) throw new Error("Usage: trades.ts trades.json [from-checkpoint to-checkpoint]");
+const rows = new Map<string, Row>(), step = Math.ceil((to - from) / PARTS);
+const parts = Array.from({ length: PARTS }, (_, i) => from + i * step);
 await Promise.all(Array.from({ length: AT_ONCE }, async () => {
   for (let after = parts.shift(); after !== undefined; after = parts.shift()) {
     let cursor: string | null = null, more = true;
     while (more) {
-      const { nodes, pageInfo }: Page = await page({ pool: POOL, after, before: after + step + 1, cursor });
+      const { nodes, pageInfo }: Page = await page({ pool: POOL, after, before: Math.min(after + step, to) + 1, cursor });
       for (const { digest, sender, effects } of nodes) {
         if (effects.status !== "SUCCESS" || !sender) continue;
         const net: Record<string, number> = {};

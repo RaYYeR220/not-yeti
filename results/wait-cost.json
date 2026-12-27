@@ -1,0 +1,18 @@
+[
+  {
+    "from": "2024-12-07T20:28:32.599Z",
+    "to": "2024-12-08T09:59:21.696Z",
+    "buys": 1368,
+    "meanCostPercent": 2,
+    "medianCostPercent": 2.3,
+    "cheaperAnHourLaterPercent": 38.5
+  },
+  {
+    "from": "2024-12-27T12:38:02.206Z",
+    "to": "2024-12-28T22:06:12.893Z",
+    "buys": 1181,
+    "meanCostPercent": 0.4,
+    "medianCostPercent": 0.6,
+    "cheaperAnHourLaterPercent": 41.2
+  }
+]
