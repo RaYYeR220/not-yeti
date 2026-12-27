@@ -33,6 +33,7 @@ const CONFIRM_WINDOW_MS: u64 = 3_600_000;
 /// How long a loosened setting may be applied once its delay is over.
 const APPLY_WINDOW_MS: u64 = 86_400_000;
 const MAX_ICE: u64 = 8;
+const MAX_BOTS: u64 = 8;
 
 #[error]
 const ENotOwner: vector<u8> = b"Only the igloo's owner can do this";
@@ -50,6 +51,8 @@ const ERevoked: vector<u8> = b"This trading permission was revoked";
 const EOverBudget: vector<u8> = b"This trade is above the agent's budget";
 #[error]
 const ENotItsCoins: vector<u8> = b"An agent can only sell what it bought";
+#[error]
+const ETooManyBots: vector<u8> = b"Eight bots at most: revoke one first";
 #[error]
 const EZeroAmount: vector<u8> = b"The amount must be above zero";
 #[error]
@@ -76,6 +79,8 @@ const EStillFrozen: vector<u8> = b"Not yeti: this ice block is still frozen";
 const EAlreadyThawed: vector<u8> = b"This ice block has already thawed";
 #[error]
 const EMelted: vector<u8> = b"Too late to confirm: cancel it and start again";
+#[error]
+const ELossSince: vector<u8> = b"You sold this coin at a loss since: cancel it and freeze it again";
 #[error]
 const EWrongCoin: vector<u8> = b"This ice block is for another coin";
 #[error]
@@ -162,8 +167,8 @@ public struct TradeCap has key, store {
     igloo: ID,
 }
 
-/// What one bot may still do: spend this much, and sell what it bought. So the
-/// budget is also the most it can lose.
+/// What one bot may still do: spend this much, and sell what it bought, as long
+/// as those coins are here. Nothing it does reaches the owner's own coins.
 public struct Agent has copy, drop, store {
     budget: u64,
     coins: VecMap<TypeName, u64>,
@@ -349,6 +354,7 @@ public fun as_agent<Q>(igloo: &Igloo<Q>, cap: &TradeCap): Access {
 
 public fun issue_trade_cap<Q>(igloo: &mut Igloo<Q>, budget: u64, ctx: &mut TxContext): TradeCap {
     igloo.assert_owner(ctx);
+    assert!(igloo.agents.length() < MAX_BOTS, ETooManyBots);
     let cap = TradeCap { id: object::new(ctx), igloo: object::id(igloo) };
     igloo.agents.insert(object::id(&cap), Agent { budget, coins: vec_map::empty() });
     event::emit(AgentHired { igloo: cap.igloo, agent: object::id(&cap), budget });
@@ -609,6 +615,7 @@ public fun settle_sell<Q, X, W: drop>(
     igloo.give_coins<Q, X>(agent, refund.value());
     igloo.put(refund);
     igloo.put(out);
+    igloo.trim_agents<Q, X>();
     // Coins with a known cost are sold first.
     let pos = igloo.position_mut<Q, X>();
     let tracked = sold.min(pos.tracked);
@@ -635,6 +642,7 @@ public fun request_exit<Q, T>(
     igloo.assert_owner_or_backup(ctx);
     assert!(amount > 0, EZeroAmount);
     let funds = igloo.take(amount);
+    igloo.trim_agents<Q, T>();
     let (tracked, cost) = igloo.uncount<Q, T>();
     let exit = Exit<T> {
         id: object::new(ctx),
@@ -753,9 +761,7 @@ public fun remove_pool<Q>(igloo: &mut Igloo<Q>, pool: ID, ctx: &TxContext) {
 public fun check<Q, X>(igloo: &Igloo<Q>, amount: u64, clock: &Clock): u8 {
     let now = clock.timestamp_ms();
     let coin = name<X>();
-    let loss_age = if (igloo.positions.contains(coin)) {
-        igloo.positions[coin].last_loss_at.map!(|at| now - at)
-    } else option::none();
+    let loss_age = igloo.last_loss(coin).map!(|at| now - at);
     let last_hour = igloo.buys.count!(|b| now - b.at < HOUR_MS);
     let sizes = igloo.buys.map_ref!(|b| b.size);
     igloo.rules.flags(loss_age, last_hour, &sizes, amount)
@@ -823,12 +829,17 @@ fun start_trade<Q>(igloo: &mut Igloo<Q>, ordered_for: ID) {
 }
 
 /// The money of a block whose wait is over and that isn't too old to confirm.
+/// Selling the coin at a loss after the freeze spoils the block, or a few blocks
+/// frozen in advance would be a stock of instant rebuys.
 fun take_thawed<Q>(igloo: &mut Igloo<Q>, block: ID, clock: &Clock): Balance<Q> {
-    let IceBlock { id, funds, thaw_at, .. } = igloo.pop_block(block);
+    let IceBlock { id, coin, funds, frozen_at, thaw_at, .. } = igloo.pop_block(block);
     id.delete();
     let now = clock.timestamp_ms();
     assert!(now >= thaw_at, EStillFrozen);
     assert!(now < thaw_at + CONFIRM_WINDOW_MS, EMelted);
+    let window = igloo.rules.rebuy_window_ms();
+    let spoiled = igloo.last_loss(coin).is_some_and!(|at| *at > frozen_at && now - *at < window);
+    assert!(!spoiled, ELossSince);
     funds
 }
 
@@ -878,6 +889,21 @@ fun give_coins<Q, X>(igloo: &mut Igloo<Q>, agent: Option<ID>, amount: u64) {
     })
 }
 
+/// Bots may sell no more than the igloo holds, all of them together. So when the
+/// owner sells or takes out what a bot bought, its right to sell goes too, and
+/// can't be used on coins the owner buys later.
+fun trim_agents<Q, X>(igloo: &mut Igloo<Q>) {
+    let (coin, mut held) = (name<X>(), igloo.held<Q, X>());
+    igloo.agents.length().do!(|i| {
+        let (_, agent) = igloo.agents.get_entry_by_idx_mut(i);
+        if (agent.coins.contains(&coin)) {
+            let may_sell = &mut agent.coins[&coin];
+            *may_sell = (*may_sell).min(held);
+            held = held - *may_sell;
+        }
+    })
+}
+
 /// Coins bought here that the igloo no longer holds, with their cost. Coins from
 /// outside leave first.
 fun uncount<Q, T>(igloo: &mut Igloo<Q>): (u64, u64) {
@@ -902,6 +928,10 @@ fun put<Q, T>(igloo: &mut Igloo<Q>, funds: Balance<T>) {
 fun take<Q, T>(igloo: &mut Igloo<Q>, amount: u64): Balance<T> {
     assert!(igloo.held<Q, T>() >= amount, ENotEnough);
     igloo.funds.borrow_mut<_, Balance<T>>(FundsKey<T> {}).split(amount)
+}
+
+fun last_loss<Q>(igloo: &Igloo<Q>, coin: TypeName): Option<u64> {
+    if (igloo.positions.contains(coin)) igloo.positions[coin].last_loss_at else option::none()
 }
 
 fun position_mut<Q, X>(igloo: &mut Igloo<Q>): &mut Position {

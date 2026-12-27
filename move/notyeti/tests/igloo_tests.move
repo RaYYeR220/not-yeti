@@ -6,6 +6,7 @@ use notyeti::igloo;
 use notyeti::rules;
 use notyeti::world::{Self, QUOTE, MEME, OTHER};
 use std::unit_test::{assert_eq, destroy};
+use sui::balance;
 use sui::coin;
 use sui::event;
 
@@ -220,6 +221,83 @@ fun a_thawed_buy_cannot_be_hoarded() {
     w.wait(10 * MINUTE + HOUR);
     w.confirm(block, 900, 1);
     abort
+}
+
+/// Otherwise a few blocks frozen in advance would be a stock of instant rebuys.
+#[test, expected_failure(abort_code = igloo::ELossSince)]
+fun a_loss_after_the_freeze_spoils_the_block() {
+    let mut w = world::new();
+    w.buy(100, 1_000);
+    w.buy(100, 1_000);
+    let block = w.freeze_it(100); // the third buy of the hour, no loss yet
+    w.wait(10 * MINUTE);
+    w.sell(2_000, 50);
+    w.confirm(block, 1_000, 1);
+    abort
+}
+
+#[test]
+fun a_spoiled_block_can_be_cancelled_and_frozen_again() {
+    let mut w = world::new();
+    w.buy(100, 1_000);
+    w.buy(100, 1_000);
+    let block = w.freeze_it(100);
+    w.wait(1);
+    w.sell(2_000, 50);
+    let (igloo, _, _, _, _, ctx) = w.parts();
+    igloo.cancel_buy(block, ctx);
+    let again = w.freeze_it(100);
+    w.wait(10 * MINUTE);
+    w.confirm(again, 1_000, 1);
+    w.end();
+}
+
+#[test, expected_failure(abort_code = igloo::ELossSince)]
+fun a_spoiled_block_waits_for_the_whole_rebuy_window() {
+    let mut w = world::new_with(rules::new(12 * MINUTE, 2, 300, 10 * MINUTE, 0, 0));
+    w.buy(100, 1_000);
+    w.buy(100, 1_000);
+    let block = w.freeze_it(100);
+    w.wait(1);
+    w.sell(2_000, 50);
+    w.wait(12 * MINUTE - 1);
+    w.confirm(block, 1_000, 1);
+    abort
+}
+
+#[test]
+fun a_spoiled_block_is_good_again_once_the_loss_has_cooled_off() {
+    let mut w = world::new_with(rules::new(12 * MINUTE, 2, 300, 10 * MINUTE, 0, 0));
+    w.buy(100, 1_000);
+    w.buy(100, 1_000);
+    let block = w.freeze_it(100);
+    w.wait(1);
+    w.sell(2_000, 50);
+    w.wait(12 * MINUTE);
+    w.confirm(block, 1_000, 1);
+    w.end();
+}
+
+#[test]
+fun a_loss_on_another_coin_leaves_the_block_alone() {
+    let mut w = world::new();
+    w.buy(100, 1_000);
+    {
+        let (igloo, reg, _, _, clock, ctx) = w.parts();
+        let order = igloo.buy_order<_, OTHER>(igloo.as_owner(ctx), world::pool(), 100, 1);
+        let (paid, ticket) = igloo.begin_buy(world::dex(), reg, order, world::pool(), clock);
+        destroy(paid);
+        igloo.settle_buy(world::dex(), ticket, balance::create_for_testing(10), balance::zero(), clock);
+    };
+    let block = w.freeze_it(100);
+    w.wait(10 * MINUTE);
+    let (igloo, reg, _, _, clock, ctx) = w.parts();
+    let order = igloo.sell_order<_, OTHER>(igloo.as_owner(ctx), world::pool(), 10, 1);
+    let (paid, ticket) = igloo.begin_sell(world::dex(), reg, order, world::pool(), clock);
+    destroy(paid);
+    igloo.settle_sell(world::dex(), ticket, balance::create_for_testing(1), balance::zero(), clock);
+    w.confirm(block, 1_000, 1);
+    w.end();
 }
 
 #[test, expected_failure(abort_code = igloo::EWrongCoin)]

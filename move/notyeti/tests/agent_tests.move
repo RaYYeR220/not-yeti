@@ -1,8 +1,9 @@
-/// Trading bots: what they may do, and the most they can cost their owner.
+/// Trading bots: what they may do, and what stays out of their reach.
 #[test_only, allow(deprecated_usage)]
 module notyeti::agent_tests;
 
 use notyeti::igloo;
+use notyeti::rules;
 use notyeti::world::{Self, QUOTE, MEME};
 use std::unit_test::{assert_eq, destroy};
 use sui::coin;
@@ -61,6 +62,86 @@ fun an_agent_cannot_sell_more_than_it_bought() {
     let cap = w.hire(500);
     w.agent_buy(&cap, 100, 10, 0);
     w.agent_sell(&cap, 11, 1, 0);
+    abort
+}
+
+/// The owner sold the bot's coins. What the owner buys later isn't the bot's.
+#[test, expected_failure(abort_code = igloo::ENotItsCoins)]
+fun a_bots_right_to_sell_ends_when_the_owner_sells_its_coins() {
+    let mut w = world::new();
+    let cap = w.hire(100);
+    w.agent_buy(&cap, 100, 1_000, 0);
+    w.sell(1_000, 100);
+    w.buy(100, 1_000);
+    w.agent_sell(&cap, 1, 1, 0);
+    abort
+}
+
+#[test, expected_failure(abort_code = igloo::ENotItsCoins)]
+fun a_bots_right_to_sell_ends_when_its_coins_leave() {
+    let mut w = world::new();
+    let cap = w.hire(100);
+    w.agent_buy(&cap, 100, 1_000, 0);
+    let (igloo, _, _, _, clock, ctx) = w.parts();
+    let exit = igloo.request_exit<_, MEME>(1_000, clock, ctx);
+    igloo.cancel_exit<_, MEME>(exit, ctx); // back they come, as the owner's
+    w.agent_sell(&cap, 1, 1, 0);
+    abort
+}
+
+#[test]
+fun the_owners_own_coins_are_sold_first() {
+    let mut w = world::new();
+    w.buy(100, 500);
+    let cap = w.hire(100);
+    w.agent_buy(&cap, 100, 100, 0);
+    let id = object::id(&cap);
+    w.sell_at(world::pool(), 550, 120, 1, 50); // the pool only took 500
+    assert_eq!(w.igloo().agent_coins<_, MEME>(id), 100);
+    w.sell(40, 20);
+    assert_eq!(w.igloo().agent_coins<_, MEME>(id), 60);
+    let (igloo, _, _, _, clock, ctx) = w.parts();
+    igloo.request_exit<_, MEME>(10, clock, ctx);
+    assert_eq!(w.igloo().agent_coins<_, MEME>(id), 50);
+    w.agent_sell(&cap, 50, 10, 0);
+    destroy(cap);
+    w.end();
+}
+
+/// Two bots never add up to more than the igloo holds.
+#[test]
+fun two_bots_share_what_is_left() {
+    let mut w = world::new_with(rules::new(0, 10, 10_000, MINUTE, 0, 0));
+    let (first, second) = (w.hire(100), w.hire(100));
+    w.agent_buy(&first, 100, 100, 0);
+    w.agent_buy(&second, 100, 100, 0);
+    w.sell(70, 70);
+    assert_eq!(w.igloo().agent_coins<_, MEME>(object::id(&first)), 100);
+    assert_eq!(w.igloo().agent_coins<_, MEME>(object::id(&second)), 30);
+    w.agent_sell(&first, 100, 100, 0);
+    assert_eq!(w.igloo().agent_coins<_, MEME>(object::id(&second)), 30);
+    w.agent_sell(&second, 30, 30, 0);
+    destroy(first);
+    destroy(second);
+    w.end();
+}
+
+#[test]
+fun a_replaced_bot_makes_room_for_another() {
+    let mut w = world::new();
+    let caps = vector::tabulate!(8, |_| w.hire(1));
+    let (igloo, _, _, _, _, ctx) = w.parts();
+    igloo.revoke_trade_cap(object::id(&caps[3]), ctx);
+    destroy(w.hire(1));
+    destroy(caps);
+    w.end();
+}
+
+/// Every sale and every exit looks at all bots, so their number has an end.
+#[test, expected_failure(abort_code = igloo::ETooManyBots)]
+fun nine_bots_are_too_many() {
+    let mut w = world::new();
+    let _caps = vector::tabulate!(9, |_| w.hire(1));
     abort
 }
 
@@ -185,10 +266,10 @@ fun buy_meme(a: &mut Amm, n: u64): u64 {
     got
 }
 
-/// The worst a bot can do: push the price up, make the igloo buy at the top, and
-/// sell into it. It costs the owner the budget and nothing beyond.
+/// The worst a bot can do with its budget: push the price up, make the igloo buy
+/// at the top, and sell into it. The owner's other coins stay where they are.
 #[test]
-fun the_budget_is_the_most_an_agent_can_lose() {
+fun buying_at_the_top_costs_the_budget_and_no_more() {
     let mut w = world::new();
     let (igloo, reg, _, _, _, ctx) = w.parts();
     igloo.deposit(reg, coin::mint_for_testing<MEME>(5_000, ctx));
