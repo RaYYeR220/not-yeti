@@ -1,0 +1,38 @@
+name: Tests
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Sui 1.86.1
+        run: |
+          mkdir -p "$HOME/sui"
+          curl -fsSL https://github.com/MystenLabs/sui/releases/download/testnet-v1.86.1/sui-testnet-v1.86.1-ubuntu-x86_64.tgz | tar -xz --occurrence=1 -C "$HOME/sui" ./sui
+          echo "$HOME/sui" >> "$GITHUB_PATH"
+      - name: Core
+        run: sui move test
+        working-directory: move/notyeti
+      - name: Cetus adapter
+        run: sui move test -e mock
+        working-directory: move/notyeti_cetus
+
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run check:docs
+      - run: npm run build -w web
