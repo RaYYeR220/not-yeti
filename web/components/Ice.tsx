@@ -1,13 +1,14 @@
 "use client";
-import type { IceBlock, IglooState, Session } from "notyeti";
-import { useEffect, useMemo, useState } from "react";
+import { confirmFrom, type IceBlock, type IglooState, type Session } from "notyeti";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { act, useBoards, useGames, useNow, useOwner, useQuote, useSend, useTalk } from "../lib/hooks.ts";
 import { dropRun, loadRun, saveRun } from "../lib/run.ts";
 import { amount, countdown, why } from "../lib/words.ts";
+import { Problem, Proof } from "./Problem.tsx";
 import { Run } from "./Run.tsx";
 import { SlabView } from "./SlabView.tsx";
 import { withSlippage } from "./Swap.tsx";
-import { Button, Problem, Proof, Sheet } from "./ui.tsx";
+import { Button, Sheet } from "./ui.tsx";
 
 export function Ice({ igloo }: { igloo: IglooState }) {
   const now = useNow();
@@ -26,36 +27,40 @@ function Block({ igloo, block, now }: { igloo: IglooState; block: IceBlock; now:
   const game = games?.find((g) => g.block === block.id);
   const [open, setOpen] = useState<"game" | "talk" | null>(null);
   const cancel = useSend(), start = useSend();
-  const frozen = now < block.thawAt, late = now >= block.confirmBy;
+  const from = confirmFrom(igloo, block), late = now >= block.confirmBy, spoiled = !late && from === null;
+  // Selling the coin at a loss can hold a block back past its thaw. The game and Lofi only reach as far as the thaw.
+  const frozen = !late && from !== null && now < from, thawing = frozen && now < block.thawAt;
   const target = { igloo: igloo.id, quoteType: quote.type, block: block.id };
 
   return (
-    <article className={`card block ${frozen ? "frozen" : late ? "late" : "thawed"}`}>
+    <article className={`card block ${frozen ? "frozen" : late || spoiled ? "late" : "thawed"}`}>
       <SlabView
         label={`${amount(block.amount, quote.decimals)} ${quote.symbol} into ${base.symbol}`}
-        left={frozen ? (block.thawAt - now) / (block.thawAt - block.frozenAt) : 0}
+        left={frozen ? (from - now) / (from - block.frozenAt) : 0}
       />
       <div className="block-head">
         <p className="clock">
-          {frozen ? <>Frozen <time>{countdown(block.thawAt - now)}</time></> : late ? "Too late to confirm" : <>Thawed. You have <time>{countdown(block.confirmBy - now)}</time></>}
+          {frozen ? <>Frozen <time>{countdown(from - now)}</time></> : late ? "Too late to confirm" : spoiled ? "Can't be confirmed" : <>Thawed. You have <time>{countdown(block.confirmBy - now)}</time></>}
         </p>
         <ul className="reasons">
-          {block.reasons.map((r) => <li key={r}>{why(r, { igloo, market, coinType: block.coinType, size: block.amount, at: block.frozenAt })}</li>)}
+          {block.reasons.map((r) => <li key={r}>{why(r, { igloo, market, coinType: block.coinType, size: block.amount, frozenAt: block.frozenAt, now })}</li>)}
           {block.lofiAddedMs > 0 && <li>Lofi added {Math.round(block.lofiAddedMs / 60_000)} minutes.</li>}
           {block.chilled && <li>You won the game. The wait was halved.</li>}
+          {(spoiled || (frozen && !thawing)) && <li>You sold {base.symbol} at a loss after freezing this.</li>}
         </ul>
       </div>
 
-      {!frozen && !late && <Confirm igloo={igloo} block={block} />}
+      {!frozen && !late && !spoiled && <Confirm igloo={igloo} block={block} />}
+      {spoiled && <p className="fine">A buy frozen before a loss doesn&apos;t count after it. Cancel it, the money is free again, and freeze a new one if you still want it.</p>}
       {late && <p className="fine">Nothing was bought. Cancel it and the money is free again.</p>}
       <div className="row">
-        {frozen && !block.chilled && (
+        {thawing && !block.chilled && (
           <Button primary busy={start.isPending} disabled={!games}
             onClick={() => { setOpen("game"); if (!game) start.mutate({ build: (tx) => act.startGame(tx, block.id) }); }}>
             {game ? "Back to the game" : "Play to halve the wait"}
           </Button>
         )}
-        {frozen && igloo.rules.aiMaxMs > 0 && <Button onClick={() => setOpen("talk")}>Talk to Lofi</Button>}
+        {thawing && igloo.rules.aiMaxMs > 0 && <Button onClick={() => setOpen("talk")}>Talk to Lofi</Button>}
         <Button busy={cancel.isPending} onClick={() => cancel.mutate({ build: (tx) => act.cancel(tx, target) })}>
           {cancel.isPending ? "Cancelling" : "Cancel for free"}
         </Button>
@@ -64,7 +69,7 @@ function Block({ igloo, block, now }: { igloo: IglooState; block: IceBlock; now:
 
       {open === "game" && (
         <Sheet title="Proof of Chill" onClose={() => { setOpen(null); start.reset(); }}>
-          {game ? <Game game={game} now={now} hurry={frozen ? target : undefined} onDone={() => setOpen(null)} />
+          {game ? <Game game={game} now={now} hurry={thawing ? target : undefined} onDone={() => setOpen(null)} />
             : start.error ? <Problem error={start.error} /> : <p className="fine">Lofi is picking three boards.</p>}
         </Sheet>
       )}
@@ -115,11 +120,12 @@ export function Game({ game, now, hurry, onDone }: {
 
 function Talk({ block }: { block: string }) {
   const { lines, say } = useTalk(block), owner = useOwner();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(""), list = useRef<HTMLOListElement>(null);
+  useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }); }, [lines.length, say.isPending]);
   return (
     <div className="talk">
-      <ol aria-live="polite">
-        {!lines.length && <li className="lofi">So. What makes you want this one right now?</li>}
+      <ol ref={list} aria-live="polite">
+        <li className="lofi">So. What makes you want this one right now?</li>
         {lines.map((l, i) => (
           <li key={i} className={l.who}>
             {l.text}

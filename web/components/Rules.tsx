@@ -4,7 +4,8 @@ import { useState } from "react";
 import { act, useNow, useSend } from "../lib/hooks.ts";
 import { quoteType } from "../lib/kit.ts";
 import { countdown, duration } from "../lib/words.ts";
-import { Button, Problem } from "./ui.tsx";
+import { Problem } from "./Problem.tsx";
+import { Button } from "./ui.tsx";
 
 const MIN = 60_000, HOUR = 60 * MIN;
 /** After the wait there is a day to say yes, then the request lapses. */

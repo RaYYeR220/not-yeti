@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DEFAULT_RULES, RULE_BOUNDS, type Rules } from "notyeti";
+import { Fragment } from "react";
 import waiting from "../../../results/wait-cost.json" with { type: "json" };
 import levels from "../../../data/levels.json" with { type: "json" };
 import { Mark } from "../../components/Mark.tsx";
-import { deployment as d, explorer } from "../../lib/deployment.ts";
+import { deployments, explorer, HOME, type Network } from "../../lib/deployment.ts";
 import { REPO } from "../../lib/links.ts";
 import { duration } from "../../lib/words.ts";
 import "./docs.css";
@@ -35,6 +36,7 @@ const MCP = `{
       "env": {
         "NOTYETI_KEY": "suiprivkey… (the bot's own key)",
         "NOTYETI_OWNER": "0x… (your address)",
+        "NOTYETI_NETWORK": "testnet",
         "NOTYETI_SITE": "https://not-yeti.vercel.app"
       }
     }
@@ -57,11 +59,13 @@ if (quote.reasons.length) act.freeze(tx, { igloo, market, amount });
 else act.buy(tx, { igloo, market, amount, minOut: quote.amountOut * 99n / 100n });`;
 
 export default function Docs() {
-  const { tap } = d, addresses: [string, string][] = [
-    ["Core package", d.core], ["Cetus adapter", d.adapter], ["Registry", d.registry], ["Boards", d.levelBook],
-    ...(d.diary ? [["Diary package", d.diary.package] as [string, string]] : []),
-    ...(tap ? [["Practice money", tap.package] as [string, string]] : []),
-  ];
+  const addresses = (["mainnet", "testnet"] as Network[]).flatMap((network) => {
+    const d = deployments[network];
+    return d ? [[network, Object.entries({
+      "Core package": d.core, "Cetus adapter": d.adapter, Registry: d.registry, Boards: d.levelBook,
+      "Cetus pool": d.markets[0]!.pool, "Diary package": d.diary?.package, "Practice money": d.tap?.package,
+    }).filter((row): row is [string, string] => !!row[1])] as const] : [];
+  });
   return (
     <>
       <header className="bar"><Link href="/" className="brand"><Mark />Not Yeti</Link><nav aria-label="Main"><Link href="/play">Play</Link><a href={REPO}>GitHub</a></nav><Link href="/app" className="button">Open the app</Link></header>
@@ -72,14 +76,15 @@ export default function Docs() {
           <p className="lead">You keep your trading money in an igloo, an object on Sui that answers to you. It knows the rules you set for yourself. A buy that breaks one can't go through. It can only be frozen.</p>
 
           <h2 id="start">Try it</h2>
-          <p>You need a browser and a fingerprint, a face or a PIN. The app runs on Sui {d.network}{tap && ", with practice money that's worth nothing"}, and we pay the gas.</p>
+          <p>You need a browser and a fingerprint, a face or a PIN. You start on Sui testnet, with practice money that's worth nothing, and we pay the gas.</p>
           <ol>
             <li><Link href="/app">Open the app</Link> and create a passkey.</li>
-            <li>Open your igloo{tap && " with 1,000 PLAY"}.</li>
+            <li>Open your igloo with 1,000 PLAY.</li>
             <li>Buy twice. Then try a third time. That's hot.</li>
             <li>Press “Try to force it through”. The transaction goes to Sui and the contract refuses it. You get the link.</li>
             <li>Freeze it, and play for half the wait.</li>
           </ol>
+          {deployments.mainnet && <p>When you're done practising, <a href={HOME.mainnet}>the same app trades real LOFI</a> on Sui mainnet, through the LOFI/SUI pool on Cetus. Your passkey works there too. Send SUI to your address and put it in the igloo. The contract is new and unaudited, so start small. Once an igloo holds 100 SUI, it takes no more deposits.</p>}
 
           <h2 id="rules">The rules</h2>
           <p>Three things make a buy hot: buying a coin back soon after selling it at a loss, buying too often, and buying much bigger than you usually do. The contract compares you with yourself. It needs three buys before it knows your usual size, and it remembers the last ten.</p>
@@ -93,7 +98,7 @@ export default function Docs() {
 
           <h2 id="ice">On ice</h2>
           <p>A frozen buy has not happened. Its money is set aside inside your igloo. Cancel whenever you like and it's free again.</p>
-          <p>After the thaw you have an hour to confirm, at the price of that moment. If you do nothing, nothing is bought. An igloo holds eight blocks at most.</p>
+          <p>After the thaw you have an hour to confirm, at the price of that moment. If you do nothing, nothing is bought. If you sell that coin at a loss in the meantime, the block is spoiled: cancel it and freeze a new one. An igloo holds eight blocks at most.</p>
 
           <h2 id="game">Proof of Chill</h2>
           <p>Lofi slides until a block or the edge stops him. Passing over the pink square doesn't count, he has to stop on it. Sui draws three boards out of {levels.length} with its own randomness. Your moves go on-chain, where the contract replays each of them. A win halves the time that's left, once per block.</p>
@@ -108,18 +113,19 @@ export default function Docs() {
           <ul>
             <li>Every igloo is a separate object. Only its owner can trade from it, and no admin function reaches the coins inside.</li>
             <li>Taking money out takes as long as you chose. You can call it off on the way.</li>
-            <li>You can name a backup address. If you lose your passkey, it can take the money out after the same delay. You can stop it on the way.</li>
+            <li>You can name a backup address. If you lose your passkey, it can take the money out after the same delay, on a page of its own. You can stop it on the way.</li>
             <li>Leaving never depends on us. The exit functions don't look at our registry, so nothing we switch off can block them.</li>
-            {d.diary && <li>Diary pages are encrypted in your browser with Seal and stored on Walrus. Only the igloo's owner can open them.</li>}
+            {deployments.mainnet && <li>On mainnet, 0.1 SUI stays at your own address. If our gas purse is ever empty, you pay for yourself and leave anyway.</li>}
+            <li>Diary pages are encrypted in your browser with Seal and stored on Walrus. Only the igloo's owner can open them.{deployments.mainnet && " The diary runs on testnet only."}</li>
           </ul>
 
           <h2 id="bots">Bots</h2>
-          <p>In the app, under Igloo, give a bot's address a budget. It can buy under your rules and sell what it bought. It can't withdraw, change a rule, confirm a frozen buy or sell coins that were yours before. You can take the permission back at any time.</p>
+          <p>In the app, under Igloo, give a bot's address a budget. It can buy under your rules and sell what it bought. It can't withdraw, change a rule, confirm a frozen buy or sell coins that were yours before. Its buys count towards your limits, and so do its losses. You can have eight bots, and take a permission back at any time.</p>
           <p>The MCP server gives an AI agent four tools: look, quote, trade and freeze. Clone the repository, run <code>npm install</code>, and add this to your agent:</p>
           <pre tabIndex={0}><code>{MCP}</code></pre>
 
           <h2 id="sdk">Build on it</h2>
-          <p>The TypeScript package builds the transactions and reads the state. It works the same in a browser, on a server or in a bot.</p>
+          <p>The TypeScript package builds the transactions and reads the state. It works the same in a browser, on a server or in a bot. The addresses are in <code>deployments/</code>.</p>
           <pre tabIndex={0}><code>{SDK}</code></pre>
           <p>The core contract knows nothing about Cetus. A DEX plugs in through a small adapter package that receives an order, never the trader's permission: the coin, the pool, the amount and the lowest acceptable price are already fixed, and the core checks the result. <a href={`${REPO}/tree/main/move`}>Read the Move code</a>.</p>
 
@@ -135,9 +141,14 @@ export default function Docs() {
           </ul>
 
           <h2 id="addresses">On Sui</h2>
-          <table className="addresses"><tbody>{addresses.map(([name, id]) => (
-            <tr key={id}><td>{name}</td><td><a href={explorer("object", id)} target="_blank" rel="noreferrer">{id}</a></td></tr>
-          ))}</tbody></table>
+          {addresses.map(([network, rows]) => (
+            <Fragment key={network}>
+              <h3>{network === "mainnet" ? "Mainnet, real money" : "Testnet, practice money"}</h3>
+              <table className="addresses"><tbody>{rows.map(([name, id]) => (
+                <tr key={id}><td>{name}</td><td><a href={explorer(network, "object", id)} target="_blank" rel="noreferrer">{id}</a></td></tr>
+              ))}</tbody></table>
+            </Fragment>
+          ))}
         </article>
       </main>
     </>

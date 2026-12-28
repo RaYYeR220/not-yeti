@@ -19,4 +19,6 @@
   .docs { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-top: 24px; }
   .docs > nav { position: static; display: flex; flex-wrap: wrap; gap: 4px 18px; }
   .docs th, .docs td { padding-right: 10px; }
+  .bar:has(+ .docs) { padding-inline: 24px; }
+  .bar:has(+ .docs) nav { justify-content: flex-start; }
 }

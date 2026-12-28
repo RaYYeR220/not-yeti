@@ -1,14 +1,19 @@
 "use client";
-import { useDAppKit, useWallets } from "@mysten/dapp-kit-react";
-import { DEFAULT_RULES, type Rules } from "notyeti";
+import { useCurrentWallet, useDAppKit, useWallets } from "@mysten/dapp-kit-react";
+import { coinWithBalance } from "@mysten/sui/transactions";
 import { useMutation } from "@tanstack/react-query";
+import { DEFAULT_RULES, type Rules } from "notyeti";
+import Link from "next/link";
 import { useState } from "react";
-import { act, useSend } from "../lib/hooks.ts";
+import { act, useOutside, useOwner, useSend } from "../lib/hooks.ts";
+import { home } from "../lib/here.ts";
 import { passkeys, quoteType } from "../lib/kit.ts";
 import { closedByUser } from "../lib/passkey.ts";
-import { duration } from "../lib/words.ts";
+import { amount, duration } from "../lib/words.ts";
+import { AmountField, spare, useAmount } from "./Amount.tsx";
 import { Lofi } from "./Lofi.tsx";
-import { Button, Problem } from "./ui.tsx";
+import { Problem } from "./Problem.tsx";
+import { Button } from "./ui.tsx";
 
 export function SignIn() {
   const kit = useDAppKit(), wallets = useWallets();
@@ -26,7 +31,7 @@ export function SignIn() {
     <div className="door"><Lofi awake={false} />
     <section className="card">
       <h1>Come in from the cold</h1>
-      <p>Your face, fingerprint or PIN is the key. No seed phrase, no SUI needed, we pay the gas.</p>
+      <p>Your face, fingerprint or PIN is the key. {act.d.tap ? "No seed phrase, no SUI needed, we pay the gas." : "No seed phrase. You trade your own SUI for real LOFI, and we pay the gas."}</p>
       <div className="stack">
         <Button primary busy={enter.isPending} onClick={() => enter.mutate("create")}>Create a passkey</Button>
         <Button busy={enter.isPending} onClick={() => enter.mutate("find")}>I already have one</Button>
@@ -68,12 +73,49 @@ export function OpenIgloo() {
         <li>So does a buy over {rules.oversizePct / 100} times your usual size.</li>
         <li>Taking money out takes {duration(rules.exitDelayMs)}. Selling is never held.</li>
       </ul>
-      <Button primary busy={open.isPending}
-        onClick={() => open.mutate({ build: (tx) => act.open(tx, { quoteType, rules, coin: tap && act.drip(tx) }) })}>
-        {open.isPending ? "Cutting the blocks" : tap ? "Open it with 1,000 PLAY" : "Open it"}
-      </Button>
-      {tap && <p className="fine">PLAY is practice money on Sui testnet. It's worth nothing, the rules are real.</p>}
+      {tap ? (
+        <>
+          <Button primary busy={open.isPending} onClick={() => open.mutate({ build: (tx) => act.open(tx, { quoteType, rules, coin: act.drip(tx) }) })}>
+            {open.isPending ? "Cutting the blocks" : "Open it with 1,000 PLAY"}
+          </Button>
+          <p className="fine">PLAY is practice money on Sui testnet. It's worth nothing, the rules are real.</p>
+        </>
+      ) : <FirstMoney rules={rules} open={open} />}
       <Problem error={open.error} />
-    </section></div>
+    </section>
+    <p className="fine"><Link href={`${home}/backup`}>I&apos;m the backup for somebody else&apos;s igloo</Link></p></div>
+  );
+}
+
+/** Opening an igloo with your own money, or with none yet. */
+function FirstMoney({ rules, open }: { rules: Rules; open: ReturnType<typeof useSend> }) {
+  const owner = useOwner()!, wallet = useCurrentWallet(), coin = act.d.markets[0]!.quote, value = useAmount(coin), { size } = value;
+  const { data: outside = 0n } = useOutside(owner, coin.type), most = spare(coin, outside);
+  const [copied, setCopied] = useState(false);
+  const enter = (put: bigint) => open.mutate({
+    build: (tx, alone) => act.open(tx, { quoteType, rules, coin: put ? tx.add(coinWithBalance({ type: coin.type, balance: put, useGasCoin: alone })) : undefined }),
+  });
+  return (
+    <>
+      {most > 0n
+        ? <AmountField label="From your address" coin={coin} most={most} value={value} onEdit={() => open.reset()} />
+        : (
+          <div className="note">
+            <p>{outside > 0n
+              ? `${amount(outside, coin.decimals)} ${coin.symbol} is here. 0.1 ${coin.symbol} stays at your address for gas, so send a little more to trade.`
+              : `To trade, send ${coin.symbol} to your address. It shows up here.`}</p>
+            {wallet?.name === passkeys.name && passkeys.synced === false && <p className="problem">Your passkey lives on this device only. If the device is gone, so is the money at this address.</p>}
+            <code className="address">{owner}</code>
+            <Button onClick={() => navigator.clipboard.writeText(owner).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1_500); })}>{copied ? "Copied" : "Copy the address"}</Button>
+          </div>
+        )}
+      {most > 0n && (
+        <Button primary busy={open.isPending} disabled={!size || size > most} onClick={() => enter(size)}>
+          {open.isPending ? "Cutting the blocks" : size > most ? `Not that much ${coin.symbol} here` : size ? `Open it with ${amount(size, coin.decimals)} ${coin.symbol}` : "Open it"}
+        </Button>
+      )}
+      <Button className="quiet" busy={open.isPending} onClick={() => enter(0n)}>Open it empty and fill it later</Button>
+      <p className="fine">Start small. 0.1 {coin.symbol} always stays at your address for gas, in case we can't pay.</p>
+    </>
   );
 }

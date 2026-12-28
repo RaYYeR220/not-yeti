@@ -8,7 +8,8 @@ import { useState } from "react";
 import { act, useOwner, usePast, useSend } from "../lib/hooks.ts";
 import { client } from "../lib/kit.ts";
 import { amount } from "../lib/words.ts";
-import { Button, Problem } from "./ui.tsx";
+import { Problem } from "./Problem.tsx";
+import { Button } from "./ui.tsx";
 
 const book = act.d.diary && new Book(client, act.d.diary);
 /** Walrus counts storage in epochs. */

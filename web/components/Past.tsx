@@ -1,10 +1,10 @@
 "use client";
 import type { IglooState } from "notyeti";
 import { act, useOwner, usePast } from "../lib/hooks.ts";
-import { explorer } from "../lib/deployment.ts";
+import { explorer } from "../lib/here.ts";
 import { judged, score, tell } from "../lib/story.ts";
 import { amount } from "../lib/words.ts";
-import { Problem } from "./ui.tsx";
+import { Problem } from "./Problem.tsx";
 
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 

@@ -4,7 +4,8 @@ import { useState } from "react";
 import { act, useNow, useQuote, useSend } from "../lib/hooks.ts";
 import { Refusal } from "../lib/send.ts";
 import { amount as show, why } from "../lib/words.ts";
-import { Button, Problem, Proof } from "./ui.tsx";
+import { Problem, Proof } from "./Problem.tsx";
+import { Button } from "./ui.tsx";
 
 const SLIPPAGE = [50, 100, 300];
 
@@ -19,17 +20,17 @@ export function Swap({ igloo, markets }: { igloo: IglooState; markets: Market[] 
 
   let size = 0n, typo: string | null = null;
   if (text.trim()) try { size = parseAmount(text, from.decimals); } catch (e) { typo = (e as Error).message; }
-  const quote = useQuote({ market, side, amount: size, igloo: igloo.id });
-  const { fresh } = quote;
-  const reasons = (side === "buy" && fresh?.reasons) || [];
+
+  const trade = useSend(), force = useSend(), busy = trade.isPending || force.isPending;
+  const quote = useQuote({ market, side, amount: size, igloo: igloo.id, hold: busy });
+  const { exact, fresh } = quote;
+  const reasons = (side === "buy" && exact?.reasons) || [];
   const hot = reasons.length > 0, tooMuch = size > held;
   const now = useNow(15_000) ?? Date.now();
 
-  const trade = useSend(), force = useSend();
-  const minOut = fresh ? withSlippage(fresh.amountOut, bps) : 0n;
+  const minOut = exact ? withSlippage(exact.amountOut, bps) : 0n;
   const [iced, setIced] = useState(false);
   const settle = { onSuccess: () => { setText(""); force.reset(); setIced(hot); } };
-  const busy = trade.isPending || force.isPending;
   const change = (next: () => void) => { next(); trade.reset(); force.reset(); };
   const refused = force.error instanceof Refusal && force.error.digest ? force.error : null;
 
@@ -71,7 +72,7 @@ export function Swap({ igloo, markets }: { igloo: IglooState; markets: Market[] 
 
       {hot && (
         <ul className="reasons" aria-live="polite">
-          {reasons.map((r) => <li key={r}>{why(r, { igloo, market, coinType: act.typeOf(market.base), size, at: now })}</li>)}
+          {reasons.map((r) => <li key={r}>{why(r, { igloo, market, coinType: act.typeOf(market.base), size, frozenAt: null, now })}</li>)}
         </ul>
       )}
 
@@ -81,7 +82,7 @@ export function Swap({ igloo, markets }: { igloo: IglooState; markets: Market[] 
             onClick={() => trade.mutate({ build: (tx) => { act.freeze(tx, { igloo: igloo.id, market, amount: size }); } }, settle)}>
             {trade.isPending ? "Freezing" : "Freeze this buy"}
           </Button>
-          <Button className="quiet" busy={busy} disabled={tooMuch}
+          <Button className="quiet" busy={busy} disabled={!fresh || tooMuch}
             onClick={() => force.mutate({ anyway: true, build: (tx) => act.buy(tx, { igloo: igloo.id, market, amount: size, minOut }) }, settle)}>
             {force.isPending ? "Asking the contract" : "Try to force it through"}
           </Button>
@@ -95,7 +96,7 @@ export function Swap({ igloo, markets }: { igloo: IglooState; markets: Market[] 
 
       {igloo.ice.length >= 8 && hot && <p className="problem">Eight ice blocks is the most an igloo holds. Cancel one first.</p>}
       {typo && <p className="problem">{typo}.</p>}
-      {fresh?.tooBig && <p className="problem">The pool can't fill a trade this big.</p>}
+      {exact?.tooBig && <p className="problem">The pool can't fill a trade this big.</p>}
       {refused
         ? <p className="refused" role="status">The contract said: “{refused.message}.” Nothing was bought. <Proof digest={refused.digest!}>See it on Sui</Proof></p>
         : <Problem error={force.error ?? trade.error ?? (size ? quote.error : null)} />}

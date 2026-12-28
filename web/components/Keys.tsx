@@ -1,24 +1,19 @@
 "use client";
-import { isValidSuiAddress, normalizeSuiAddress } from "@mysten/sui/utils";
 import { useCurrentWallet } from "@mysten/dapp-kit-react";
 import { formatAmount, type IglooState, type Market, parseAmount } from "notyeti";
 import { useState } from "react";
 import { act, useNow, useSend } from "../lib/hooks.ts";
-import { explorer } from "../lib/deployment.ts";
+import { explorer, home, network } from "../lib/here.ts";
 import { passkeys, quoteType } from "../lib/kit.ts";
-import { amount, countdown, duration, short } from "../lib/words.ts";
+import { amount, countdown, duration, parseAddress, short } from "../lib/words.ts";
+import { Problem } from "./Problem.tsx";
 import { APPLY_WINDOW_MS } from "./Rules.tsx";
-import { Button, Problem } from "./ui.tsx";
-
-const address = (text: string) => {
-  const value = text.trim();
-  return /^0x[0-9a-f]{40,64}$/i.test(value) && isValidSuiAddress(normalizeSuiAddress(value)) ? normalizeSuiAddress(value) : null;
-};
+import { Button } from "./ui.tsx";
 
 /** A second address that can get the money out if the first key is lost. */
 export function Backup({ igloo }: { igloo: IglooState }) {
   const now = useNow(), change = useSend(), wallet = useCurrentWallet(), target = { igloo: igloo.id, quoteType };
-  const [text, setText] = useState(""), to = address(text), { backup, pendingBackup: pending } = igloo, delay = igloo.rules.exitDelayMs;
+  const [text, setText] = useState(""), to = parseAddress(text), { backup, pendingBackup: pending } = igloo, delay = igloo.rules.exitDelayMs;
   const alone = wallet?.name === passkeys.name && passkeys.synced === false;
   const ready = pending && now !== null && now >= pending.readyAt, lapsed = pending && now !== null && now >= pending.readyAt + APPLY_WINDOW_MS;
   return (
@@ -27,7 +22,12 @@ export function Backup({ igloo }: { igloo: IglooState }) {
       <p>{alone && !backup
         ? "Your passkey lives on this device only. If the device is gone, so is the key. Name a second Sui address you control."
         : "A backup address can start an exit and collect it after the wait. It can't trade or change your rules, and you can call its exits off."}</p>
-      {backup && <p>Backup: <a href={explorer("account", backup)} target="_blank" rel="noreferrer">{short(backup)}</a></p>}
+      {backup && (
+        <div className="note">
+          <p>Backup: <a href={explorer("account", backup)} target="_blank" rel="noreferrer">{short(backup)}</a>. Keep this link somewhere safe. With the backup address it opens the way out:</p>
+          <code className="address">{`${location.origin}${home}/backup#${igloo.owner}`}</code>
+        </div>
+      )}
       {pending && now !== null && (
         <div className="note">
           <p>{lapsed ? `Your request for ${short(pending.address)} has lapsed.` : ready ? `${short(pending.address)} is ready to become your backup.` : <>{short(pending.address)} in <time>{countdown(pending.readyAt - now)}</time>.</>}</p>
@@ -48,7 +48,7 @@ export function Backup({ igloo }: { igloo: IglooState }) {
 /** Trading permissions for programs. They follow the same rules and can't take money out. */
 export function Bots({ igloo, markets }: { igloo: IglooState; markets: Market[] }) {
   const hire = useSend(), fire = useSend(), quote = markets[0]!.quote;
-  const [text, setText] = useState(""), [budget, setBudget] = useState("100"), to = address(text);
+  const [text, setText] = useState(""), [budget, setBudget] = useState(act.d.tap ? "100" : "1"), to = parseAddress(text);
   let size = 0n;
   try { size = parseAmount(budget, quote.decimals); } catch { /* the button stays off */ }
   const target = { igloo: igloo.id, quoteType };
@@ -75,7 +75,7 @@ export function Bots({ igloo, markets }: { igloo: IglooState; markets: Market[] 
         <summary>Connect it over MCP</summary>
         <pre><code>{JSON.stringify({ mcpServers: { "not-yeti": {
           command: "node", args: ["mcp/src/main.ts"],
-          env: { NOTYETI_KEY: "suiprivkey… (the bot's own key)", NOTYETI_OWNER: igloo.owner, NOTYETI_SITE: location.origin },
+          env: { NOTYETI_KEY: "suiprivkey… (the bot's own key)", NOTYETI_OWNER: igloo.owner, NOTYETI_NETWORK: network, NOTYETI_SITE: location.origin },
         } } }, null, 2)}</code></pre>
       </details>
     </section>

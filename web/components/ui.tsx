@@ -1,22 +1,5 @@
 "use client";
 import { type ReactNode, useEffect, useRef } from "react";
-import { explorer } from "../lib/deployment.ts";
-import { Refusal } from "../lib/send.ts";
-
-/** What went wrong, in the contract's own words when it was the contract. */
-export function Problem({ error }: { error: Error | null | undefined }) {
-  if (!error) return null;
-  const digest = error instanceof Refusal ? error.digest : null;
-  return (
-    <p className="problem" role="alert">
-      {error.message.replace(/\.?$/, ".")}
-      {digest && <> <Proof digest={digest}>The refusal on Sui</Proof></>}
-    </p>
-  );
-}
-
-export const Proof = ({ digest, children }: { digest: string; children: ReactNode }) =>
-  <a className="proof" href={explorer("tx", digest)} target="_blank" rel="noreferrer">{children}</a>;
 
 export function Button({ busy, primary, children, ...rest }: React.ComponentProps<"button"> & { busy?: boolean; primary?: boolean }) {
   return (

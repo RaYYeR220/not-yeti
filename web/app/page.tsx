@@ -9,7 +9,7 @@ import { Mark } from "../components/Mark.tsx";
 import { Sleeper } from "../components/Sleeper.tsx";
 import { Thaw } from "../components/Thaw.tsx";
 import { crowd, hotShare, type Replay } from "../lib/crowd.ts";
-import { deployment, explorer } from "../lib/deployment.ts";
+import { deployments, explorer, HOME } from "../lib/deployment.ts";
 import { REPO } from "../lib/links.ts";
 import "./home.css";
 
@@ -26,6 +26,7 @@ const RULES = [
 const heard = (start: string) => evals.rows.find((r) => r.say.startsWith(start))!;
 /** A real buy, straight back into a loss, that the contract turned down. */
 const REFUSED = story.steps.find((s) => s.step === "buy straight back")!.digest;
+const MAIN = deployments.mainnet ?? deployments.testnet;
 const TALKS = [heard("its up 30%"), heard("second tranche")];
 
 export default function Home() {
@@ -41,13 +42,13 @@ export default function Home() {
           <h1>{summary.hotWallets} of these {summary.wallets}<br />ran hot.</h1>
           <p className="sub">Those {summary.hotWallets} put in {Math.round(hotShare(trades) * 100)}% of the money. Not Yeti is a swap app on Sui: when you buy hot, Lofi freezes the trade <span className="nb">on-chain</span> for ten minutes. Cancel free, or play to halve the wait.</p>
           <div className="cta"><Link className="button primary" href="/app">Open the app</Link><Link className="button" href="/play">Play a board</Link></div>
-          <p className="proof">Open source. None of our keys can move your coins.</p>
+          <p className="proof">{deployments.mainnet ? <>Live on Sui. Practice money or <a href={HOME.mainnet}>real LOFI</a>.</> : "Live on Sui testnet, with practice money."}</p>
         </Crowd>
 
         <section id="how" className="wide split">
           <div>
             <h2>Buy hot, and it goes on ice</h2>
-            <p className="lead">Lofi doesn't judge the coin. He watches how you're trading. Break one of your own rules and the contract won't let the buy through, whatever app you send it from. <a href={explorer("tx", REFUSED)} target="_blank" rel="noreferrer">Here's one it refused.</a> Then there are three ways out.</p>
+            <p className="lead">Lofi doesn't judge the coin. He watches how you're trading. Break one of your own rules and the contract won't let the buy through, whatever app you send it from. <a href={explorer("testnet", "tx", REFUSED)} target="_blank" rel="noreferrer">Here's one it refused.</a> Then there are three ways out.</p>
             <dl className="ways">
               <div><dt>Wait</dt><dd>When the ice is gone you're asked again, at the new price. Say nothing and nothing is bought.</dd></div>
               <div><dt>Cancel</dt><dd>Free, at any moment. The money never left your igloo.</dd></div>
@@ -98,10 +99,10 @@ export default function Home() {
         <section className="wide">
           <h2>Your igloo, your keys</h2>
           <dl className="keys">
-            <div><dt>It's yours</dt><dd>The igloo is an object on Sui that answers to your address. <a href={explorer("object", deployment.core)} target="_blank" rel="noreferrer">Read the contract</a></dd></div>
+            <div><dt>It's yours</dt><dd>The igloo is an object on Sui that answers to your address. None of our keys can move your coins. <a href={explorer(MAIN.network, "object", MAIN.core)} target="_blank" rel="noreferrer">Read the contract</a></dd></div>
             <div><dt>A face, not a phrase</dt><dd>Sign in with a passkey. There's no seed phrase to lose, and we pay the gas.</dd></div>
             <div><dt>Leaving takes an hour</dt><dd>Or as long as you chose. It keeps a hot head from emptying the igloo. It won't stop a thief who has your key.</dd></div>
-            <div><dt>A diary nobody reads</dt><dd>Write down why you wanted it. Seal encrypts the page in your browser and Walrus stores it.</dd></div>
+            <div><dt>A diary nobody reads</dt><dd>Write down why you wanted it. Seal encrypts the page in your browser and Walrus stores it.{deployments.mainnet && " On testnet for now."}</dd></div>
             <div><dt>Bots cool off too</dt><dd>Give an AI agent its own key and a budget. It buys under your rules, sells only what it bought, and can't withdraw. <Link href="/docs#bots">Connect one</Link></dd></div>
           </dl>
         </section>

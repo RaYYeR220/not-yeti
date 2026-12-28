@@ -1,11 +1,11 @@
 "use client";
 import { useCurrentAccount, useDAppKit } from "@mysten/dapp-kit-react";
-import type { Transaction } from "@mysten/sui/transactions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { IglooState, Market } from "notyeti";
+import { TOO_MANY, type IglooState, type Market } from "notyeti";
 import { useEffect, useState } from "react";
+import { network } from "./here.ts";
 import { act, client, history, quoteType, reads } from "./kit.ts";
-import { send, TOO_MANY, type Sent } from "./send.ts";
+import { send, type Build, type How, type Sent } from "./send.ts";
 import { TALK_MS, talkMessage } from "./talk.ts";
 
 export const useOwner = () => useCurrentAccount()?.address ?? null;
@@ -17,6 +17,12 @@ export function useIgloo(owner: string | null) {
     queryFn: () => reads.igloo(owner!, quoteType),
   });
 }
+
+/** Coins at the trader's own address, not in the igloo yet. */
+export const useOutside = (owner: string, coinType: string) => useQuery({
+  queryKey: ["igloo", owner, "outside", coinType], refetchInterval: 10_000,
+  queryFn: async () => BigInt((await client.core.getBalance({ owner, coinType })).balance.balance),
+});
 
 export const useBoards = () => useQuery({ queryKey: ["boards"], staleTime: Infinity, queryFn: () => reads.boards() });
 
@@ -30,26 +36,43 @@ export function useNow(everyMs = 1_000): number | null {
     queryKey: ["clock"], staleTime: 300_000,
     queryFn: async () => (await reads.now()) - Date.now(),
   });
-  const [now, tick] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => tick(Date.now()), everyMs);
-    return () => clearInterval(timer);
-  }, [everyMs]);
+  const now = useTick(everyMs);
   return ahead === undefined ? null : now + ahead;
 }
 
+/** This computer's time, looked at again every so often and whenever the page comes back into view. */
+function useTick(everyMs: number): number {
+  const [now, tick] = useState(Date.now);
+  useEffect(() => {
+    const look = () => tick(Date.now()), timer = setInterval(look, everyMs);
+    document.addEventListener("visibilitychange", look);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", look); };
+  }, [everyMs]);
+  return now;
+}
+
+/** A price older than this is no base for a trade. */
+const FRESH_MS = 15_000;
+
 /**
  * The price, plus the rules this buy would break. Asks again every few seconds.
- * `fresh` is the price of exactly what was asked, or null: only sign with that one.
+ * `exact` is the answer to exactly what was asked, however old. `fresh` is the
+ * same, but null unless it's from just now: only sign with that one.
+ * `hold` stops asking while a trade is on its way. The chain may already count
+ * it, and would judge the same buy as one more.
  */
-export function useQuote(o: { market: Market; side: "buy" | "sell"; amount: bigint; igloo?: string }) {
+export function useQuote(o: { market: Market; side: "buy" | "sell"; amount: bigint; igloo?: string; hold?: boolean }) {
   const amount = useSettled(o.amount, 300);
-  const { data, error, isPlaceholderData } = useQuery({
-    queryKey: ["quote", o.market.pool, o.side, String(amount), o.igloo], enabled: amount > 0n, refetchInterval: 5_000,
+  // Hidden pages stop asking. The ticking makes sure nobody comes back to an old price that still looks new.
+  const now = useTick(5_000);
+  const { data, error, isPlaceholderData, dataUpdatedAt } = useQuery({
+    queryKey: ["quote", o.market.pool, o.side, String(amount), o.igloo], enabled: amount > 0n && !o.hold, refetchInterval: 5_000,
     placeholderData: (last) => last, retry: 1,
     queryFn: () => reads.quote({ ...o, amount }),
   });
-  return { shown: data ?? null, fresh: data && !isPlaceholderData && amount === o.amount ? data : null, error };
+  const exact = !isPlaceholderData && amount === o.amount ? data ?? null : null;
+  const fresh = !error && !o.hold && now - dataUpdatedAt < FRESH_MS;
+  return { shown: data ?? null, exact, fresh: fresh ? exact : null, error };
 }
 
 /**
@@ -58,10 +81,10 @@ export function useQuote(o: { market: Market; side: "buy" | "sell"; amount: bigi
  */
 export function useSend() {
   const kit = useDAppKit(), owner = useOwner(), cache = useQueryClient();
-  return useMutation<Sent, Error, { build(tx: Transaction): void; anyway?: boolean; sent?(): void }>({
-    mutationFn: async ({ build, anyway, sent }) => {
+  return useMutation<Sent, Error, How & { build: Build; sent?(): void }>({
+    mutationFn: async ({ build, sent, ...how }) => {
       if (!owner) throw new Error("Sign in first");
-      const done = await send({ client, address: owner, sign: (transaction) => kit.signTransaction({ transaction }) }, build, { anyway });
+      const done = await send({ client, network, address: owner, sign: (transaction) => kit.signTransaction({ transaction }) }, build, how);
       sent?.();
       return done;
     },
@@ -98,9 +121,9 @@ export function useTalk(block: string) {
       }
       const before = lines;
       setLines([...before, { who: "trader", text }]);
-      const response = await fetch("/api/lofi", {
+      const response = await fetch(`/api/lofi?network=${network}`, {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ owner, block, ...key, say: text, history: before.slice(-8).map(({ who, text }) => ({ who, text })) }),
+        body: JSON.stringify({ owner, block, ...key, say: text, history: before.slice(-14).map(({ who, text }) => ({ who, text })) }),
       });
       const body = await response.json().catch(() => null);
       if (!response.ok) {

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULT_RULES, type IglooState, type Market } from "notyeti";
-import { amount, countdown, duration, roughly, why } from "../lib/words.ts";
+import { amount, countdown, duration, parseAddress, roughly, why } from "../lib/words.ts";
 
 const MIN = 60_000, T = 1_800_000_000_000, UNIT = 1_000_000_000n;
 
@@ -21,6 +21,14 @@ test("durations read like speech", () => {
   assert.equal(roughly(90 * MIN), "1 hour");
 });
 
+test("takes a whole Sui address and nothing shorter", () => {
+  const sui = `0x${"Ab".repeat(32)}`;
+  assert.equal(parseAddress(` ${sui}\n`), sui.toLowerCase());
+  // An Ethereum address. Padded with zeros it would look fine, and the coins would be gone.
+  assert.equal(parseAddress(`0x${"ab".repeat(20)}`), null);
+  for (const text of ["", "0x2", sui.slice(2), `${sui}0`]) assert.equal(parseAddress(text), null);
+});
+
 test("amounts stay readable at any size", () => {
   assert.equal(amount(1_234_567_800_000n, 9), "1,234.6");
   assert.equal(amount(12_345_678_900n, 9), "12.346");
@@ -35,12 +43,19 @@ const igloo = {
   positions: { snow: { tracked: 0n, cost: 0n, lastLossAt: T - 4 * MIN } },
   buys: [{ at: T - 90 * MIN, size: 20n * UNIT }, { at: T - 10 * MIN, size: 40n * UNIT }, { at: T - 5 * MIN, size: 30n * UNIT }],
 } as unknown as IglooState;
-const o = { igloo, market, coinType: "snow", size: 150n * UNIT, at: T };
+const o = { igloo, market, coinType: "snow", size: 150n * UNIT, frozenAt: T, now: T };
 
 test("reasons use the trader's own numbers", () => {
   assert.equal(why("rebuy", o), "You sold SNOW at a loss 4 minutes earlier.");
   assert.equal(why("churn", o), "Your third buy within an hour. You allow 2.");
   assert.equal(why("oversize", o), "5 times your usual 30 PLAY. You allow 3.");
+});
+
+test("a buy just made counts even while the page's clock is behind", () => {
+  const typing = { ...o, frozenAt: null, now: T - 11 * MIN };
+  assert.equal(why("churn", typing), "Your third buy within an hour. You allow 2.");
+  assert.equal(why("oversize", typing), "5 times your usual 30 PLAY. You allow 3.");
+  assert.equal(why("rebuy", typing), "You sold SNOW at a loss 1 minute earlier.");
 });
 
 test("what happened after the freeze doesn't rewrite its reasons", () => {

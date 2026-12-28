@@ -52,7 +52,7 @@ export function Board({ board, onMove, onSolved, onPassed, locked = false, shy =
     const pad = () => unit / 2;
 
     const layout = () => {
-      unit = frame.current!.clientWidth / 8;
+      unit = (frame.current?.clientWidth ?? 0) / 8;
       if (!unit) return;
       base.current!.width = base.current!.height = unit * 8 * density;
       live.current!.width = live.current!.height = (unit * 8 + 2 * pad()) * density;
@@ -123,13 +123,21 @@ export function Board({ board, onMove, onSolved, onPassed, locked = false, shy =
     const onKey = (e: KeyboardEvent) => {
       const dir = KEYS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
       if (dir === undefined || e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement).closest?.("input, textarea, select")) return;
-      if (shy && !frame.current!.contains(document.activeElement)) return;
+      if (shy && !frame.current?.contains(document.activeElement)) return;
       e.preventDefault();
       push(dir);
     };
     addEventListener("keydown", onKey);
     return () => removeEventListener("keydown", onKey);
   }, [push, shy]);
+
+  // In a dialog the board takes the keyboard, once the dialog itself has opened.
+  useEffect(() => {
+    const board = frame.current!;
+    if (!board.closest("dialog")) return;
+    const request = requestAnimationFrame(() => board.focus({ preventScroll: true }));
+    return () => cancelAnimationFrame(request);
+  }, []);
 
   const finger = useRef<{ x: number; y: number } | null>(null);
   return (
