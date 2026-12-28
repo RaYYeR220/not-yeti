@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import story from "../../results/e2e-testnet.json" with { type: "json" };
+import story from "../../results/e2e-mainnet.json" with { type: "json" };
 import evals from "../../results/lofi-eval-blind.json" with { type: "json" };
 import replay from "../../results/replay.json" with { type: "json" };
 import { Arcade } from "../components/Arcade.tsx";
@@ -24,7 +24,7 @@ const RULES = [
 ];
 
 const heard = (start: string) => evals.rows.find((r) => r.say.startsWith(start))!;
-/** A real buy, straight back into a loss, that the contract turned down. */
+/** A real buy with real SUI, straight back into a loss, that the contract turned down. */
 const REFUSED = story.steps.find((s) => s.step === "buy straight back")!.digest;
 const MAIN = deployments.mainnet ?? deployments.testnet;
 const TALKS = [heard("its up 30%"), heard("second tranche")];
@@ -48,7 +48,7 @@ export default function Home() {
         <section id="how" className="wide split">
           <div>
             <h2>Buy hot, and it goes on ice</h2>
-            <p className="lead">Lofi doesn't judge the coin. He watches how you're trading. Break one of your own rules and the contract won't let the buy through, whatever app you send it from. <a href={explorer("testnet", "tx", REFUSED)} target="_blank" rel="noreferrer">Here's one it refused.</a> Then there are three ways out.</p>
+            <p className="lead">Lofi doesn't judge the coin. He watches how you're trading. Break one of your own rules and the contract won't let the buy through, whatever app you send it from. <a href={explorer("mainnet", "tx", REFUSED)} target="_blank" rel="noreferrer">Here's one it refused.</a> Then there are three ways out.</p>
             <dl className="ways">
               <div><dt>Wait</dt><dd>When the ice is gone you're asked again, at the new price. Say nothing and nothing is bought.</dd></div>
               <div><dt>Cancel</dt><dd>Free, at any moment. The money never left your igloo.</dd></div>

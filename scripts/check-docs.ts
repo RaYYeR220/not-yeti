@@ -7,7 +7,7 @@ const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 const { summary: s, events } = JSON.parse(read("results/replay.json"));
 const [pump] = JSON.parse(read("results/wait-cost.json"));
 const stories = ["testnet", "mainnet"].filter((network) => JSON.parse(read(`deployments/${network}.json`))).map((network) => JSON.parse(read(`results/e2e-${network}.json`)));
-const refused = stories[0].steps.find((e: { step: string }) => e.step === "buy straight back");
+const refused = stories.at(-1).steps.find((e: { step: string }) => e.step === "buy straight back");
 const { score } = JSON.parse(read("results/lofi-eval-blind.json"));
 
 const hot = new Set(events.filter((e: { why: string[] }) => e.why.length).map((e: { w: number }) => e.w));
