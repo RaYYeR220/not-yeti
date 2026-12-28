@@ -1,76 +1,82 @@
 # Proof
 
-Everything here happened on Sui testnet. `npm run verify` asks a public Sui node about every transaction in the first table. It needs no keys.
+Everything here happened on Sui. `npm run verify` asks public Sui nodes about every step of the story below. It needs no keys.
 
 Written by `scripts/proof.ts` from the files in [`results`](results).
 
-## On Sui
+The story has two traders and a bot. The sponsor paid the gas for every step. A refusal is a transaction the contract aborted, with its reason on the chain.
+
+## Sui testnet: practice money
 
 | | |
 |---|---|
-| Core `notyeti` | [`0x0099f807b3de2c15e4e35f482b6b6b8782f50011cc381fdc149039776abe94b1`](https://suiscan.xyz/testnet/object/0x0099f807b3de2c15e4e35f482b6b6b8782f50011cc381fdc149039776abe94b1) |
-| Adapter `notyeti_cetus` | [`0x92daed24980e3dfeec144f28c0b48c81619c5a71e20eadcf7b5481737b08da25`](https://suiscan.xyz/testnet/object/0x92daed24980e3dfeec144f28c0b48c81619c5a71e20eadcf7b5481737b08da25) |
-| Diary `notyeti_diary` | [`0xc276a8b4be6975b1c6919110a9698b8c757dca23f39fe10f81ced4820329a6d8`](https://suiscan.xyz/testnet/object/0xc276a8b4be6975b1c6919110a9698b8c757dca23f39fe10f81ced4820329a6d8) |
-| Registry of igloos | [`0xd0d721d6ebee3e3e44117bc25d1cd1a45c5945b564451d56214f8490f9e7787b`](https://suiscan.xyz/testnet/object/0xd0d721d6ebee3e3e44117bc25d1cd1a45c5945b564451d56214f8490f9e7787b) |
-| The 60 boards | [`0xbcec0e3a50db9155549fc14d079368d5efa99a39da253e09d0f4738b9390e3ca`](https://suiscan.xyz/testnet/object/0xbcec0e3a50db9155549fc14d079368d5efa99a39da253e09d0f4738b9390e3ca) |
-| LofiCap | [`0x30872a0621d93398186dda9f9cdbec06edae4e3b7e5c8163f3ed362f19944ab3`](https://suiscan.xyz/testnet/object/0x30872a0621d93398186dda9f9cdbec06edae4e3b7e5c8163f3ed362f19944ab3) |
+| Core `notyeti` | [`0x85ab51c7637cd4a9f9a401b4031a4b06d1449457b19d4a76d2ae561cbd58e8d7`](https://suiscan.xyz/testnet/object/0x85ab51c7637cd4a9f9a401b4031a4b06d1449457b19d4a76d2ae561cbd58e8d7) |
+| Adapter `notyeti_cetus` | [`0x7801826d98f32c13b85d37c592296f4da2d2b3e2051575999041c66961686c16`](https://suiscan.xyz/testnet/object/0x7801826d98f32c13b85d37c592296f4da2d2b3e2051575999041c66961686c16) |
+| Diary `notyeti_diary` | [`0x795dcc3764eb48f0764eaa244bcd96a4251ebbe1738b1ebb6ee70e76e5c2a2ce`](https://suiscan.xyz/testnet/object/0x795dcc3764eb48f0764eaa244bcd96a4251ebbe1738b1ebb6ee70e76e5c2a2ce) |
+| Registry of igloos | [`0x5b4dfed67631c5b24bccea7191a0b4f954ca6a86992d573cb05267151ce0b7e1`](https://suiscan.xyz/testnet/object/0x5b4dfed67631c5b24bccea7191a0b4f954ca6a86992d573cb05267151ce0b7e1) |
+| The 60 boards | [`0xe53c17837d7e751a502b5f0a6335e40615cf3c4d6ef141c738ac3db200bf4fbc`](https://suiscan.xyz/testnet/object/0xe53c17837d7e751a502b5f0a6335e40615cf3c4d6ef141c738ac3db200bf4fbc) |
+| LofiCap | [`0xf3682f9ff21b2af26a320e83ccc13268568a2861b519e6691252f72d2c8390ba`](https://suiscan.xyz/testnet/object/0xf3682f9ff21b2af26a320e83ccc13268568a2861b519e6691252f72d2c8390ba) |
 | Cetus pool SNOW/PLAY | [`0xbaf792348cbd3e27a42c8195c0810b879c0f47221c2ed87275337564195c977b`](https://suiscan.xyz/testnet/object/0xbaf792348cbd3e27a42c8195c0810b879c0f47221c2ed87275337564195c977b) |
 
-## The whole story, 2026-12-27
-
-Two traders and a bot, none of them holding any SUI. A refusal is a transaction the contract aborted, with its reason on the chain.
+The whole story, 2026-12-27:
 
 | Step | What Sui said | Transaction |
 |---|---|---|
-| open an igloo with 1,000 PLAY | went through | [E1p3RyPq1z](https://suiscan.xyz/testnet/tx/E1p3RyPq1zVDr33MDcChUpVT8m75jk6R2r2eJPSh1RKt) |
-| open an igloo with 1,000 PLAY | went through | [DZAraDQbzm](https://suiscan.xyz/testnet/tx/DZAraDQbzmaRRB7UdFnz674upBQVkW62NqPPTByNbV8P) |
-| let a bot spend up to 250 PLAY | went through | [6x54WkR8rj](https://suiscan.xyz/testnet/tx/6x54WkR8rjpzAsMdsEuEnNC7RrbYdG4U87kzyuYnivSG) |
-| a buy below the signed minimum | **refused:** "The price moved past your limit" | [4NTAFxN4b1](https://suiscan.xyz/testnet/tx/4NTAFxN4b1QWckwATpF2ueCWawgTfJkqWbRuUAHz8diE) |
-| the bot makes a calm buy | went through | [6T2J197pkp](https://suiscan.xyz/testnet/tx/6T2J197pkpRcKU4Hn5gsLkxNgijMWdQZNumg1qKE2rgq) |
-| a calm buy of 100 PLAY | went through | [4iZSjusycX](https://suiscan.xyz/testnet/tx/4iZSjusycXBiTKhKVnu76HUZibJ8TDkw7vMWZ22SZAgk) |
-| sell everything at a small loss | went through | [AbAnZYe1qZ](https://suiscan.xyz/testnet/tx/AbAnZYe1qZwzssiZzVAjWScyAAjmiuGFwU5K1Td1NFVA) |
-| the bot sells more than it bought | **refused:** "An agent can only sell what it bought" | [E9YygEhyH1](https://suiscan.xyz/testnet/tx/E9YygEhyH1Jec63xgkHkd2k8Ym1ALG4gGM8msBgiu8S2) |
-| buy straight back | **refused:** "Not yeti: this buy breaks your own rules, freeze it first" | [H6Wn1ChZ15](https://suiscan.xyz/testnet/tx/H6Wn1ChZ15UHiKdneHaRoMQr22PvWLhEX4naHYhdzLpH) |
-| the bot buys again right away | **refused:** "Not yeti: this buy breaks your own rules, freeze it first" | [7QZS7Pxu25](https://suiscan.xyz/testnet/tx/7QZS7Pxu25JMeDL3e3PG9XmiAJxo4kiz2nVq96SM7RSN) |
-| the bot goes over its budget | **refused:** "This trade is above the agent's budget" | [5d5Q9n7FPQ](https://suiscan.xyz/testnet/tx/5d5Q9n7FPQC8QYJaKfvPnGKsKbFKgpQaHSXw7e42yFez) |
-| freeze the buy and start a game | went through | [CReSteJ2NB](https://suiscan.xyz/testnet/tx/CReSteJ2NBsGwScTXWQ4S1aHMfGPeGVz3Kmk3HnGT6HD) |
-| the bot's hot buy is frozen | went through | [7Djxb6CR6u](https://suiscan.xyz/testnet/tx/7Djxb6CR6uoVuucYKvwZokVXUrVXEp7AaSsQ2WV7ron9) |
-| confirm while frozen | **refused:** "Not yeti: this ice block is still frozen" | [DUoY3P2LQH](https://suiscan.xyz/testnet/tx/DUoY3P2LQHafj6qmdrtvfATuxYWt2yeEL7Azty27YdEw) |
-| rush the game | **refused:** "Slow down: a session takes at least a minute" | [JAfGbAqT42](https://suiscan.xyz/testnet/tx/JAfGbAqT429rCbXsVaCNWZprUqR9LA9rcPWnZYCQSi7X) |
-| the bot tries to withdraw | **refused:** "Only the owner or the backup address can do this" | [HHdRdGTYrY](https://suiscan.xyz/testnet/tx/HHdRdGTYrYF8NbpT8yLmRDyaf5MtDUnSsXq1wkuku8Ji) |
-| take the bot's permission back | went through | [HDYrjz45fL](https://suiscan.xyz/testnet/tx/HDYrjz45fLQfQLhRynPwo51XLzhBMeogo1BPddbTfTmg) |
-| the bot tries again | **refused:** "This trading permission was revoked" | [HvEvHqQNzn](https://suiscan.xyz/testnet/tx/HvEvHqQNznbaUVQunUGfq44zMDmVUH7tHcyffjuMHUbu) |
-| cancel its frozen buy, every coin comes back | went through | [9RWU3ddL6h](https://suiscan.xyz/testnet/tx/9RWU3ddL6hH96zbzXi34LKFui921gNt3EuprfsnipqYA) |
-| ask for softer rules | went through | [Hkvu2Ytdar](https://suiscan.xyz/testnet/tx/Hkvu2Ytdar6abNS5iVtrmeeNrMqKE7qmdFrZbHTfwQ98) |
-| use them at once | **refused:** "Not yeti: the delay you chose isn't over" | [HbicC4wyKJ](https://suiscan.xyz/testnet/tx/HbicC4wyKJuA8XSK5d3gbMaHDwZwdwyeK5aFbwvpqssf) |
-| a stranger tries to withdraw | **refused:** "Only the owner or the backup address can do this" | [HYAbkV5ohh](https://suiscan.xyz/testnet/tx/HYAbkV5ohhK3pWsDG47pHZMNvieV66R7t8fx1GY9rNzS) |
-| ask to leave with 500 PLAY | went through | [5rbQM5Pfj7](https://suiscan.xyz/testnet/tx/5rbQM5Pfj7NUZBNcJNn2DYs54SpWZQH6ZtunAJuDS2iS) |
-| leave early | **refused:** "Not yeti: the delay you chose isn't over" | [96xAKUZmN5](https://suiscan.xyz/testnet/tx/96xAKUZmN5my7EeHEKpqxZmrqH6KmEcWpbDtGmQU4uSk) |
-| send a wrong solution | **refused:** "Lofi didn't stop on the exit" | [3EU4Wv6qQS](https://suiscan.xyz/testnet/tx/3EU4Wv6qQSQQzzHYAEojR1muGtnVJxJjVd7YQkWdTNB4) |
-| solve three boards, the ice melts faster | went through | [D89FipPhgW](https://suiscan.xyz/testnet/tx/D89FipPhgWqmDiqZjHPjaXG5GchiFMtBDjByb8PbYhit) |
-| Lofi adds 10 seconds | went through | [AoVjCtYagz](https://suiscan.xyz/testnet/tx/AoVjCtYagzmLHyD5ZJfSPKkVdp1eH6nmxSXUJwLpGZKA) |
-| Lofi asks for more than the owner allowed | **refused:** "Lofi can't add that much time" | [CmNbQz1JNL](https://suiscan.xyz/testnet/tx/CmNbQz1JNL3d1f6iJZr9YwQXeQGnCk6W4AVfDW4NRKFt) |
-| leave with 500 PLAY after the delay | went through | [GKNbnQfVgz](https://suiscan.xyz/testnet/tx/GKNbnQfVgzDZ7gn9meaL54idvhNf1dyzBS1ZKdmqZAah) |
-| the softer rules are ready now | went through | [Dq2gRdPsvA](https://suiscan.xyz/testnet/tx/Dq2gRdPsvAw7dmrn8hwqt4cvvNiqwzqJUD6oHJxB4GfJ) |
-| confirm the thawed buy at a fresh price | went through | [5GZGuRostw](https://suiscan.xyz/testnet/tx/5GZGuRostwE6yMrhq4xzYqCtJKBj7ei1HYVuBUzig9Gg) |
+| open an igloo with 1,000 PLAY | went through | [8UDDbkYMFa](https://suiscan.xyz/testnet/tx/8UDDbkYMFaJcr74yyB7Fq65MR7Fn5i9uCJTQ32iVff1k) |
+| open an igloo with 1,000 PLAY | went through | [CyefVdLBA7](https://suiscan.xyz/testnet/tx/CyefVdLBA7uf6KYQUZWnFnMUjQfBP6o13N52vVADBr6m) |
+| let a bot spend up to 250 PLAY | went through | [qZgi3bTXEB](https://suiscan.xyz/testnet/tx/qZgi3bTXEBFZeeipwmPXkRTt2HR6tFDcAoQMaW6otBM) |
+| a buy below the signed minimum | **refused:** "The price moved past your limit" | [8LYdJdWzER](https://suiscan.xyz/testnet/tx/8LYdJdWzERSFLnzGUQehUH3stLPpc7PBxbwdD4yAzLQq) |
+| the bot makes a calm buy | went through | [BS2CH5QgaX](https://suiscan.xyz/testnet/tx/BS2CH5QgaXaRvYdpUUH2zHhcopv4ij5DzbtuuLC4Pwmv) |
+| a calm buy of 100 PLAY | went through | [3Z4TDJpLx1](https://suiscan.xyz/testnet/tx/3Z4TDJpLx1X7RkEaidCFYy8qyhRbnvx5B88U4xaPLR6A) |
+| the bot sells more than it bought | **refused:** "An agent can only sell what it bought" | [7VD3iA71ER](https://suiscan.xyz/testnet/tx/7VD3iA71ER5kcVhLxXwgtNLfiViymT9r8vB3f1JZGBAk) |
+| sell everything at a small loss | went through | [6QNr1hzfHy](https://suiscan.xyz/testnet/tx/6QNr1hzfHywBqAsjHrJoJc43ohdejjGBWvHeLxERkH8z) |
+| the bot buys again right away | **refused:** "Not yeti: this buy breaks your own rules, freeze it first" | [5L8qrii3BZ](https://suiscan.xyz/testnet/tx/5L8qrii3BZu3FFQd2WHNkbLt7hs1ZWoyErAuEZ7evgUa) |
+| buy straight back | **refused:** "Not yeti: this buy breaks your own rules, freeze it first" | [5ezmqHquDc](https://suiscan.xyz/testnet/tx/5ezmqHquDcnJsAsbPv3UfkkVPJ3rf9DCbMRYgGCiK85b) |
+| the bot goes over its budget | **refused:** "This trade is above the agent's budget" | [BAaNyFWKvk](https://suiscan.xyz/testnet/tx/BAaNyFWKvkN9nd4nQdajxpZ5eLFv2iax6hSH63JNfxjA) |
+| freeze the buy and start a game | went through | [5qRowGXFYw](https://suiscan.xyz/testnet/tx/5qRowGXFYwAStnDVGQSooGG22iAxkRDHBhVrdjfaem26) |
+| the bot's hot buy is frozen | went through | [EmV7KoLfYh](https://suiscan.xyz/testnet/tx/EmV7KoLfYhYLTzN9rxHoJjQvNHVXpWzUV8a7ostigoQw) |
+| the bot tries to withdraw | **refused:** "Only the owner or the backup address can do this" | [95Gb2KH54D](https://suiscan.xyz/testnet/tx/95Gb2KH54DLUqw2pax66Pm3kSzhyPH6YBNv9mWRTusoT) |
+| freeze a second one, just in case | went through | [EcCej2zvps](https://suiscan.xyz/testnet/tx/EcCej2zvpsoaFWHup3C4pohRgJzYbxtBqceJvSuZfxjp) |
+| sell what the bot bought | went through | [EgDthmtWxK](https://suiscan.xyz/testnet/tx/EgDthmtWxKDjLCFG6Vdi7RQEQKSGhwzh5sS591fjcgLp) |
+| confirm while frozen | **refused:** "Not yeti: this ice block is still frozen" | [BNpxBthjAx](https://suiscan.xyz/testnet/tx/BNpxBthjAxRgVmjZHQTunKM3K4AqApmECzWfLyhjSnzd) |
+| the bot sells coins it no longer has | **refused:** "An agent can only sell what it bought" | [AKuxmRrMuM](https://suiscan.xyz/testnet/tx/AKuxmRrMuMaiZKL1ciA88qzzRyxHvSJHHdkXQEKpNGSa) |
+| rush the game | **refused:** "Slow down: a session takes at least a minute" | [J4SziE5ARd](https://suiscan.xyz/testnet/tx/J4SziE5ARdxVKwTYovevKyq8ajb4qxuoWAuEJjRGTBCr) |
+| take the bot's permission back | went through | [F5Kzm1k7Fc](https://suiscan.xyz/testnet/tx/F5Kzm1k7FcXziw8sx2aQkWtg6ycdtqrQn5evNmp5XG3W) |
+| the bot tries again | **refused:** "This trading permission was revoked" | [5Q48S9vcGn](https://suiscan.xyz/testnet/tx/5Q48S9vcGnzwi3TZRFQR9jNcEQysv2f1ifYCSQxBfA3r) |
+| cancel its frozen buy, every coin comes back | went through | [Huy2DUmQ2Q](https://suiscan.xyz/testnet/tx/Huy2DUmQ2QwXD8odcAbttz5C52xaMjsFSHpiUK8tAwtd) |
+| ask for softer rules | went through | [HPvffNwHrk](https://suiscan.xyz/testnet/tx/HPvffNwHrkfhjDpbd3yFf6YL4xSr6VZFiFrRV39fCV99) |
+| use them at once | **refused:** "Not yeti: the delay you chose isn't over" | [EH14SD8v9c](https://suiscan.xyz/testnet/tx/EH14SD8v9cVVh5zShYqnR4vNzqSC9oAsF7rMYDNkhdHx) |
+| a stranger tries to withdraw | **refused:** "Only the owner or the backup address can do this" | [3vnMfNZ8D7](https://suiscan.xyz/testnet/tx/3vnMfNZ8D7xdZwyQzMTCyPgc8y42bi83RV4YiUfEgtBa) |
+| ask to leave with 500 PLAY | went through | [CFmzmdBisU](https://suiscan.xyz/testnet/tx/CFmzmdBisUPzFwQDustRQTmxgGuVWAsonNHrVandFbsQ) |
+| leave early | **refused:** "Not yeti: the delay you chose isn't over" | [DDwesB3Mw3](https://suiscan.xyz/testnet/tx/DDwesB3Mw37dM3YeQnUUFgP7SNjoYkhvogeptnanWpNJ) |
+| send a wrong solution | **refused:** "Lofi didn't stop on the exit" | [GqvYnJSngM](https://suiscan.xyz/testnet/tx/GqvYnJSngMUbAKtkR6Me1C36jRZhLxLDp51oqW3pAgZF) |
+| solve three boards, the ice melts faster | went through | [wgze23Qkbi](https://suiscan.xyz/testnet/tx/wgze23Qkbif3K73MR1gCWxDiohLhtV6Tu9DNtkEzW4d) |
+| Lofi adds 10 seconds | went through | [3M6ErQ3wdn](https://suiscan.xyz/testnet/tx/3M6ErQ3wdnPg9c9vdai9sdp5EGZRvCux8gP4JZdquSQe) |
+| Lofi asks for more than the owner allowed | **refused:** "Lofi can't add that much time" | [wiBw31Uqtr](https://suiscan.xyz/testnet/tx/wiBw31Uqtrt5MqdSmUDm78dpJjiLi9fmwSTv28yFwkR) |
+| leave with 500 PLAY after the delay | went through | [9agNhVg1GT](https://suiscan.xyz/testnet/tx/9agNhVg1GTLeASX9ULzFWa3PSYRPnoLQWmB5NFTCDELU) |
+| the softer rules are ready now | went through | [EYvSXHJjUi](https://suiscan.xyz/testnet/tx/EYvSXHJjUiminHY5y5JBJYXrN8EXUTW1UbfqKg1qe82K) |
+| confirm the thawed buy at a fresh price | went through | [AyN5NpvTQD](https://suiscan.xyz/testnet/tx/AyN5NpvTQDmGWMqsdgAvzmeiongPtdkCuRDiwUprLbWN) |
+| sell at a loss again | went through | [bjqbQrGMjm](https://suiscan.xyz/testnet/tx/bjqbQrGMjm7ekdvFBw9tLnwihF5nHWSViotPww6zvZf) |
+| jump back in with the second frozen buy | **refused:** "You sold this coin at a loss since: cancel it and freeze it again" | [96g78gYJ16](https://suiscan.xyz/testnet/tx/96g78gYJ16nr2XBXwRPwDmd1RGnvvtxU2zUdgSpkncrY) |
+| cancel it, the money comes back | went through | [AbF3KS2497](https://suiscan.xyz/testnet/tx/AbF3KS2497pSKKNMNjmTfgkMR4MRND6VRG7Y9CrnDkym) |
 
-## An AI agent over MCP, 2026-12-27
+## An AI agent over MCP, on testnet, 2026-12-27
 
 | Call | Answer | Transaction |
 |---|---|---|
 | look  | Balances: 1000 PLAY, 0 SNOW |  |
-| trade buy SNOW 100 | Done: 100 PLAY for about 90128.638076 SNOW. | [64gRUKWMCU](https://suiscan.xyz/testnet/tx/64gRUKWMCUvhQ3Z4jfgAXukdreXhxhz9riH5XDMNNmCE) |
-| quote buy SNOW 50 | 50 PLAY gives about 44746.561747 SNOW. The rules would stop this buy: there were already too many buys in the last hour. It can only be frozen. |  |
+| trade buy SNOW 100 | Done: 100 PLAY for about 87621.724518 SNOW. | [9Y7noQGXBb](https://suiscan.xyz/testnet/tx/9Y7noQGXBb61VgH9W27339G3Yh4Qtiq5TuoGcstXjXd2) |
+| quote buy SNOW 50 | 50 PLAY gives about 43506.24982 SNOW. The rules would stop this buy: there were already too many buys in the last hour. It can only be frozen. |  |
 | trade buy SNOW 50 | **refused:** Not yeti: there were already too many buys in the last hour. Use "freeze" to put this buy on ice; only the owner can confirm it later. |  |
-| freeze SNOW 50 | Frozen for 10 min. The owner decides after that. | [6FK7JyWw3E](https://suiscan.xyz/testnet/tx/6FK7JyWw3E77zruWb3Q8Rt3CoyTpd1xDQTjjSy7xsEEu) |
+| freeze SNOW 50 | Frozen for 10 min. The owner decides after that. | [2S1fAMKELC](https://suiscan.xyz/testnet/tx/2S1fAMKELCvRxZ4aoY8eYQnT4DdJk6uB9yCSw5gVTf9A) |
 | freeze SNOW 101 | **refused:** This trade is above the agent's budget |  |
-| trade sell SNOW 1000 | Done: 1000 SNOW for about 1.092537 PLAY. | [GAQxRGFpSn](https://suiscan.xyz/testnet/tx/GAQxRGFpSnBdDGDjaKyYSfiqwRtR2qGh9koaY2TRwsW5) |
+| trade sell SNOW 1000 | Done: 1000 SNOW for about 1.12372 PLAY. | [H6vDPkUwCz](https://suiscan.xyz/testnet/tx/H6vDPkUwCzpWsBUwpUWPjoZksxptsNQq4cJZ62mDkwLX) |
 | trade sell SNOW 150000 | **refused:** An agent can only sell what it bought |  |
-| look  | Balances: 851.092537 PLAY, 89128.638076 SNOW |  |
+| look  | Balances: 851.12372 PLAY, 86621.724518 SNOW |  |
 | trade buy SNOW 1 | **refused:** The owner hasn't given this agent a trading permission, or took it back |  |
 
-## The diary, 2026-12-27
+## The diary, on testnet, 2026-12-27
 
-- Encrypted with Seal, stored on Walrus as `iYHts4nLD5laNLiKTbVVrrUGvU0MC6IW4SrasIrDCBY`, noted on Sui in [BxLuJuHmip](https://suiscan.xyz/testnet/tx/BxLuJuHmipPZWpDthUBgKKDmH395Mi5EtHLn2XGKERPm).
+- Encrypted with Seal, stored on Walrus as `7YZF23_aB-UAhyZjn7C-1BtJyefrj8RZPg-kZ3SZHJE`, noted on Sui in [AH2hsHn5Jc](https://suiscan.xyz/testnet/tx/AH2hsHn5Jcphgw8Ra3ahhd5urNyHsfcExyqK3AUfsy4r).
 - The writer read it back.
 - A stranger asked the key servers for the writer's key and got: `NoAccessError: User does not have access to one or more of the requested keys`

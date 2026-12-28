@@ -6,11 +6,11 @@
 
 On 27 and 28 December 2024, 800 wallets bought LOFI on Cetus. 39 of them bought too often, too big, or straight back into a loss. Those 39 put in 30% of all the money.
 
-Trade checkers look at the coin. Not Yeti looks at the person buying it.
+Token checkers look at the coin. Not Yeti looks at the person buying it.
 
 [Open the app](https://not-yeti.vercel.app/app) · [Play a board](https://not-yeti.vercel.app/play) · [Docs](https://not-yeti.vercel.app/docs) · [Review it in five minutes](JUDGES.md) · [Proof](PROOF.md) · [Claims](CLAIMS.md)
 
-You need a browser with a fingerprint, a face or a PIN. No wallet, no SUI, no seed phrase. It runs on Sui testnet with practice money.
+You need a browser with a fingerprint, a face or a PIN. No wallet, no SUI, no seed phrase: you start with practice money on Sui testnet.
 
 ## How it works
 
@@ -51,12 +51,12 @@ flowchart LR
 ## What it uses on Sui
 
 - **Passkeys** as real accounts, so a newcomer can start with a fingerprint.
-- **Sponsored gas from an address balance.** Traders never hold SUI. The sponsor reads each transaction before signing it.
+- **Sponsored gas from an address balance.** Traders need no SUI for gas. The sponsor reads each transaction before signing it.
 - **Hot potatoes.** A swap is an order the adapter has to settle in the same transaction. An adapter never sees the trader's permission.
 - **On-chain randomness** draws the puzzles, and Move replays the solution.
 - **Derived objects** put your igloo at an address anyone can compute from yours.
 - **Party objects** let Lofi answer several traders at once with a single capability.
-- **Seal and Walrus** for a trading diary only you can open.
+- **Seal and Walrus** for a trading diary only you can open. On testnet only.
 - **GraphQL** for your history, straight from the chain.
 
 ## What's in here
@@ -90,9 +90,9 @@ If you put it online, limit how often one visitor can ask your sponsor to pay. W
 
 ```sh
 npm run verify                             # our transactions, looked up on Sui, no keys needed
-npm test                                   # SDK and app
-cd move/notyeti && sui move test           # core
-cd move/notyeti_cetus && sui move test -e mock
+npm test                                   # SDK 39 tests, app 77
+cd move/notyeti && sui move test           # core, 191 tests
+cd move/notyeti_cetus && sui move test -e mock   # adapter, 7 tests
 ```
 
 The numbers on this page come from the chain. This downloads the trades and counts again:
@@ -124,8 +124,13 @@ We wrote the messages ourselves, so read this as "he does what we meant", not as
 - **It covers the money in the igloo.** You can always trade from another wallet.
 - **The exit delay is for you, not for a thief.** Somebody with your key could trade the money away.
 - **A script can solve the puzzle.** It proves a minute spent and a solved board, not a mood.
-- **If Cetus stops, sells stop.** Coins can still leave the igloo.
+- **If Cetus stops, sells stop.** That includes the hours after a Cetus upgrade, until we point our adapter at the new version. Coins can still leave the igloo.
+- **Your own pool is a side door.** You can add any pool after the exit delay, and somebody who controls a pool controls its price. That can hide a loss from the rules, or move money out faster next time.
+- **A bot shares your igloo.** Its buys count towards your limit per hour and your usual size, its losses are your losses, and its frozen buys take up room. If it gets in your way, take its permission back.
+- **Send coins, not collectibles.** An NFT sent to an igloo's address stays there.
 - **No audit.** The contracts are tested, also against deliberately broken copies of themselves.
+- **Testnet for now.** You trade practice coins on a real Cetus pool. The same contracts went through the same story on a local copy of Sui mainnet, against the real LOFI/SUI pool, but they aren't published there yet.
+- **Our gas purse is small.** When it's empty you pay for your own transactions.
 - **Lofi's words go to an AI provider.** Don't tell him anything private.
 
 ## License

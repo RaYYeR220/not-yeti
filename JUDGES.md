@@ -9,9 +9,9 @@ No wallet, no SUI, nothing to install. You need a browser with a fingerprint, a 
 5. Cancel it for free, or come back when the ice is gone and decide again at the new price.
 6. Open **Diary**, write why you wanted it, seal it, unlock it.
 
-**Only one minute?** [Play a board](https://not-yeti.vercel.app/play) without signing in, or look at [a buy the contract refused](https://suiscan.xyz/testnet/tx/H6Wn1ChZ15UHiKdneHaRoMQr22PvWLhEX4naHYhdzLpH).
+**Only one minute?** [Play a board](https://not-yeti.vercel.app/play) without signing in, or look at [a buy the contract refused](https://suiscan.xyz/testnet/tx/5ezmqHquDcnJsAsbPv3UfkkVPJ3rf9DCbMRYgGCiK85b).
 
-**Rather check the chain yourself?** After `npm install`, `npm run verify` asks a public Sui node about 31 transactions and about the upgrade permissions we destroyed. It needs no keys. The list is in [PROOF.md](PROOF.md).
+**Rather check the chain yourself?** After `npm install`, `npm run verify` asks public Sui nodes about 37 transactions, and about the upgrade permissions we destroyed. It needs no keys. The list is in [PROOF.md](PROOF.md).
 
 ## The five criteria
 
@@ -19,7 +19,7 @@ These are the criteria the Lofi team published for CLAY.
 
 | Criterion | What to look at |
 |---|---|
-| "Novel idea with the ability to scale long-term" | Trade checkers rate the coin. This one watches the trader, and the rule is enforced by the contract, not by a website. The core knows no exchange: each DEX is a small adapter, and [`notyeti_cetus`](move/notyeti_cetus) is the first. |
+| "Novel idea with the ability to scale long-term" | Token checkers rate the coin. This one watches the trader, and the rule is enforced by the contract, not by a website. The core knows no exchange: each DEX is a small adapter, and [`notyeti_cetus`](move/notyeti_cetus) is the first. |
 | "Ability to onboard new users or add to Sui's TVL" | A newcomer starts with a fingerprint: no wallet, no seed phrase, no SUI for gas. Trading money stays in the owner's igloo on Sui between trades. |
 | "Leverages all of Sui's resources positively" | Passkeys, sponsored gas from an address balance, hot potatoes, on-chain randomness, derived and party objects, Seal, Walrus, GraphQL. Each one does a job, listed in the [README](README.md#what-it-uses-on-sui). |
 | "High integrity and passion behind the product" | Nobody can change the core any more, us included. [CLAIMS.md](CLAIMS.md) says how to check every claim, and what we don't claim. |

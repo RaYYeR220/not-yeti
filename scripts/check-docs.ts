@@ -6,8 +6,8 @@ import { DEFAULT_RULES as rules } from "../sdk/src/rules.ts";
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const { summary: s, events } = JSON.parse(read("results/replay.json"));
 const [pump] = JSON.parse(read("results/wait-cost.json"));
-const story = JSON.parse(read("results/e2e-testnet.json"));
-const refused = story.steps.find((e: { step: string }) => e.step === "buy straight back");
+const stories = ["testnet", "mainnet"].filter((network) => JSON.parse(read(`deployments/${network}.json`))).map((network) => JSON.parse(read(`results/e2e-${network}.json`)));
+const refused = stories[0].steps.find((e: { step: string }) => e.step === "buy straight back");
 const { score } = JSON.parse(read("results/lofi-eval-blind.json"));
 
 const hot = new Set(events.filter((e: { why: string[] }) => e.why.length).map((e: { w: number }) => e.w));
@@ -29,7 +29,7 @@ const expected: Record<string, string[]> = {
     `An hour's wait would have cost buyers ${pump.meanCostPercent}% on`,
     `on ${score.lofi} of ${score.cases} messages, a keyword list on ${score.keywords}`,
   ],
-  "JUDGES.md": [`${story.steps.length} transactions`, `tx/${refused.digest}`],
+  "JUDGES.md": [`${stories.reduce((n, { steps }) => n + steps.length, 0)} transactions`, `tx/${refused.digest}`],
 };
 assert.equal(rules.rebuyWindowMs, 3_600_000);
 let checked = 0;
