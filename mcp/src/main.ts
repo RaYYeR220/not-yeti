@@ -19,8 +19,9 @@ const need = (name: string) => {
   return value;
 };
 const network = (process.env.NOTYETI_NETWORK ?? "testnet") as Deployment["network"];
-const deployment: Deployment = JSON.parse(readFileSync(
+const deployment: Deployment | null = JSON.parse(readFileSync(
   process.env.DEPLOYMENT ?? new URL(`../../deployments/${network}.json`, import.meta.url), "utf8"));
+if (!deployment) { console.error(`Not Yeti isn't on ${network} yet`); process.exit(1); }
 const client = new SuiGrpcClient({ network, baseUrl: process.env.SUI_RPC ?? `https://fullnode.${network}.sui.io:443` });
 const signer = Ed25519Keypair.fromSecretKey(need("NOTYETI_KEY"));
 const sender = signer.toSuiAddress();

@@ -7,10 +7,10 @@ import { NotSponsored, vet, type Policy } from "../server/sponsor.ts";
 const id = (n: number) => `0x${n.toString(16).padStart(64, "0")}`;
 const SPONSOR = id(0x5b0), TRADER = id(0x7de);
 const CHAIN = "69WiPg3DAQiwdxfncX6wYQ2siKwAe6L9BZthQea3JNMD";
-const play = `${id(1)}::play::PLAY`;
+const play = `${id(0xa1)}::play::PLAY`;
 const deployment = {
-  core: id(2), adapter: id(3), cetus: id(4), cetusConfig: id(5), registry: id(6), levelBook: id(7), lofiCap: id(9),
-  tap: { package: id(1), object: id(8) }, markets: [], network: "testnet",
+  core: id(0xa2), adapter: id(0xa3), cetus: id(4), cetusConfig: id(5), registry: id(6), levelBook: id(7), lofiCap: id(9),
+  tap: { package: id(0xa1), object: id(8) }, markets: [], network: "testnet",
 } satisfies Deployment;
 const act = new Actions(deployment);
 const policy: Policy = { deployment, sponsor: SPONSOR, maxBudget: 50_000_000n, chain: CHAIN, epoch: 100, gasPrice: 1000n };
@@ -42,11 +42,11 @@ test("pays for our own calls", async () => {
 
 test("pays for opening an igloo with practice money", async () => {
   const b = await bytes((tx) => {
-    const coin = tx.moveCall({ target: `${id(1)}::play::drip`, arguments: [shared(tx, 8)] });
-    const rules = tx.moveCall({ target: `${id(2)}::rules::new`, arguments: Object.values(DEFAULT_RULES).map((v) => tx.pure.u64(v)) });
-    const igloo = tx.moveCall({ target: `${id(2)}::igloo::open`, typeArguments: [play], arguments: [shared(tx, 6), rules, tx.pure.option("address", null)] });
-    tx.moveCall({ target: `${id(2)}::igloo::deposit`, typeArguments: [play, play], arguments: [igloo, shared(tx, 6), coin] });
-    tx.moveCall({ target: `${id(2)}::igloo::share`, typeArguments: [play], arguments: [igloo] });
+    const coin = tx.moveCall({ target: `${id(0xa1)}::play::drip`, arguments: [shared(tx, 8)] });
+    const rules = tx.moveCall({ target: `${id(0xa2)}::rules::new`, arguments: Object.values(DEFAULT_RULES).map((v) => tx.pure.u64(v)) });
+    const igloo = tx.moveCall({ target: `${id(0xa2)}::igloo::open`, typeArguments: [play], arguments: [shared(tx, 6), rules, tx.pure.option("address", null)] });
+    tx.moveCall({ target: `${id(0xa2)}::igloo::deposit`, typeArguments: [play, play], arguments: [igloo, shared(tx, 6), coin] });
+    tx.moveCall({ target: `${id(0xa2)}::igloo::share`, typeArguments: [play], arguments: [igloo] });
   }, false);
   assert.equal(vet(b, policy).sender, TRADER);
 });
@@ -55,6 +55,17 @@ test("lets traders use their own money", async () => {
   const b = await bytes((tx) => {
     const coin = tx.moveCall({ target: "0x2::coin::redeem_funds", typeArguments: [play], arguments: [tx.withdrawal({ amount: 5, type: play })] });
     tx.transferObjects([coin], TRADER);
+  });
+  assert.equal(vet(b, policy).sender, TRADER);
+});
+
+test("lets traders put in all they have", async () => {
+  // What the SDK writes when a deposit takes a coin's last cent.
+  const b = await bytes((tx) => {
+    const purse = tx.objectRef({ objectId: id(50), version: 1, digest: CHAIN });
+    const [coin] = tx.splitCoins(purse, [5]);
+    tx.moveCall({ target: `${id(0xa2)}::igloo::deposit`, typeArguments: [play, play], arguments: [shared(tx, 30), shared(tx, 6), coin!] });
+    tx.moveCall({ target: "0x2::coin::destroy_zero", typeArguments: [play], arguments: [purse] });
   });
   assert.equal(vet(b, policy).sender, TRADER);
 });

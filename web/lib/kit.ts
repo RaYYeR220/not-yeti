@@ -6,14 +6,13 @@ import { getWallets } from "@mysten/wallet-standard";
 import { QueryClient } from "@tanstack/react-query";
 import { Actions, Reads } from "notyeti";
 import { History } from "notyeti/history";
-import { deployment } from "./deployment.ts";
+import { deployment, network } from "./here.ts";
 import { browserPasskeys } from "./passkey.ts";
 import { PasskeyWallet } from "./passkey-wallet.ts";
 
-const { network } = deployment;
-
+const node = { testnet: process.env.NEXT_PUBLIC_SUI_RPC_TESTNET, mainnet: process.env.NEXT_PUBLIC_SUI_RPC_MAINNET }[network];
 export const client = new SuiGrpcClient({
-  network, baseUrl: process.env.NEXT_PUBLIC_SUI_RPC ?? `https://fullnode.${network}.sui.io:443`,
+  network, baseUrl: node ?? `https://fullnode.${network}.sui.io:443`,
 });
 export const act = new Actions(deployment);
 export const reads = new Reads(client, act);

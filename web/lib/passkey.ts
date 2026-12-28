@@ -45,8 +45,8 @@ function watch(provider: PasskeyProvider) {
   const last = { id: undefined as Uint8Array | undefined, synced: false };
   const note = (rawId: ArrayBuffer, authenticatorData: ArrayBuffer) => {
     last.id = new Uint8Array(rawId);
-    // Byte 32 holds the flags: 0x08 means it may be copied, 0x10 that it already is.
-    last.synced = (new Uint8Array(authenticatorData)[32]! & 0x18) !== 0;
+    // Byte 32 holds the flags: 0x08 means it may be copied, 0x10 that it already is. Only a copy helps.
+    last.synced = (new Uint8Array(authenticatorData)[32]! & 0x10) !== 0;
   };
   const wrapped: PasskeyProvider = {
     async create() {

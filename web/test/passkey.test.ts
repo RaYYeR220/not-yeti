@@ -11,13 +11,13 @@ const sha256 = async (data: Uint8Array<ArrayBuffer>) => new Uint8Array(await cry
 const P256 = { name: "ECDSA", namedCurve: "P-256", hash: "SHA-256" };
 
 /** A phone in software: keeps real P-256 keys and answers the way a browser does. */
-function phone({ synced = true } = {}) {
+function phone({ synced = true as boolean | "maybe later" } = {}) {
   const keys: { id: Uint8Array<ArrayBuffer>; pair: CryptoKeyPair }[] = [];
   const asked: (Uint8Array | undefined)[] = [];
   const authData = async () => {
     const data = new Uint8Array(37);
     data.set(await sha256(new TextEncoder().encode("localhost")));
-    data[32] = synced ? 0x1d : 0x05;
+    data[32] = synced === true ? 0x1d : synced ? 0x0d : 0x05;
     return data;
   };
   let picks = 0;
@@ -72,6 +72,7 @@ test("a new passkey signs messages Sui accepts", async () => {
 
 test("knows when a passkey is stuck on one device", async () => {
   assert.equal((await createPasskey(phone({ synced: false }).provider)).synced, false);
+  assert.equal((await createPasskey(phone({ synced: "maybe later" }).provider)).synced, false);
 });
 
 test("finds an owner with one signature", async () => {

@@ -21,7 +21,7 @@ const MAX_BYTES = 16_384;
 const MAX_COMMANDS = 16;
 const FRAMEWORK = new Set([
   "0x1::option::some", "0x1::option::none",
-  "0x2::coin::into_balance", "0x2::coin::from_balance", "0x2::coin::redeem_funds", "0x2::coin::send_funds",
+  "0x2::coin::into_balance", "0x2::coin::from_balance", "0x2::coin::redeem_funds", "0x2::coin::send_funds", "0x2::coin::destroy_zero",
   "0x2::balance::redeem_funds", "0x2::balance::send_funds",
 ].map((t) => { const [pkg, ...rest] = t.split("::"); return [normalizeSuiAddress(pkg!), ...rest].join("::"); }));
 
