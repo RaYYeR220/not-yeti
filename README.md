@@ -8,9 +8,9 @@ On 27 and 28 December 2024, 800 wallets bought LOFI on Cetus. 39 of them bought 
 
 Token checkers look at the coin. Not Yeti looks at the person buying it.
 
-[Open the app](https://not-yeti.vercel.app/app) · [Play a board](https://not-yeti.vercel.app/play) · [Docs](https://not-yeti.vercel.app/docs) · [Review it in five minutes](JUDGES.md) · [Proof](PROOF.md) · [Claims](CLAIMS.md)
+[Open the app](https://not-yeti.vercel.app/app) · [Trade real LOFI](https://not-yeti.vercel.app/live) · [Play a board](https://not-yeti.vercel.app/play) · [Docs](https://not-yeti.vercel.app/docs) · [Review it in five minutes](JUDGES.md) · [Proof](PROOF.md) · [Claims](CLAIMS.md)
 
-You need a browser with a fingerprint, a face or a PIN. No wallet, no SUI, no seed phrase: you start with practice money on Sui testnet.
+You need a browser with a fingerprint, a face or a PIN. No wallet, no SUI, no seed phrase: you start with practice money on Sui testnet. When you're ready, the same app trades real LOFI on Sui mainnet, through the LOFI/SUI pool on Cetus.
 
 ## How it works
 
@@ -135,9 +135,8 @@ We wrote the messages ourselves, so read this as "he does what we meant", not as
 - **Your own pool is a side door.** You can add any pool after the exit delay, and somebody who controls a pool controls its price. That can hide a loss from the rules, or move money out faster next time.
 - **A bot shares your igloo.** Its buys count towards your limit per hour and your usual size, its losses are your losses, and its frozen buys take up room. If it gets in your way, take its permission back.
 - **Send coins, not collectibles.** An NFT sent to an igloo's address stays there.
-- **No audit.** The contracts are tested, also against deliberately broken copies of themselves.
-- **Testnet for now.** You trade practice coins on a real Cetus pool. The same contracts went through the same story on a local copy of Sui mainnet, against the real LOFI/SUI pool, but they aren't published there yet.
-- **Our gas purse is small.** When it's empty you pay for your own transactions.
+- **No audit.** The contracts are tested, also against deliberately broken copies of themselves. On mainnet an igloo takes no more deposits once it holds 100 SUI.
+- **Our gas purse is small.** When it's empty you pay for your own transactions. The app keeps 0.1 SUI outside the igloo for that.
 - **Lofi's words go to an AI provider.** Don't tell him anything private.
 
 ## License

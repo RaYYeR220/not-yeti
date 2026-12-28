@@ -22,11 +22,12 @@
 - **That puzzles calm people down.** The game costs a minute of attention. That's all it proves.
 - **That it stops a thief.** Somebody with your key trades as you.
 - **That Seal's key servers can't cheat.** Two of the three together could open a diary page.
-- **That it's audited.** It isn't. The contracts are tested, that's all.
+- **That it's audited.** It isn't, so on mainnet an igloo takes no more deposits once it holds 100 SUI.
 - **That you can't get around it.** You can trade from another wallet, or add a pool you control.
-- **That it has users.** The traders in [PROOF.md](PROOF.md) are ours.
+- **That it has users.** The traders in [PROOF.md](PROOF.md) are ours, on both networks.
 
 ## What isn't real
 
-- **PLAY and SNOW** are practice coins we made for testnet. Cetus is real, and so is the pool, but we filled it. The contracts aren't on Sui mainnet yet.
+- **PLAY and SNOW** are practice coins we made for testnet. Cetus is real, and so is the pool, but we filled it. On mainnet nothing is practice: real SUI, real LOFI, and a Cetus pool that isn't ours.
+- **The diary** runs on testnet only.
 - **The arcade on the website** runs in your browser. In the app the chain deals the boards and checks the moves.
