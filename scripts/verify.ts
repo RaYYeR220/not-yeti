@@ -26,7 +26,7 @@ const say = (good: boolean, text: string) => { console.log(`${good ? "âœ“" : "âœ
 
 type Tx = { effects: { status: string; executionError: { message: string } | null } } | null;
 type Last = { transactions: { nodes: { digest: string; effects: { objectChanges: { nodes: { address: string; idDeleted: boolean }[] } } }[] } };
-for (const [network, final] of [["mainnet", ["notyeti"]], ["testnet", ["notyeti", "notyeti_diary"]]] as const) {
+for (const [network, final] of [["testnet", ["notyeti", "notyeti_diary"]], ["mainnet", ["notyeti"]]] as const) {
   if (!JSON.parse(read(`deployments/${network}.json`))) continue;
   const { steps }: Story = JSON.parse(read(`results/e2e-${network}.json`));
   console.log(`\nSui ${network}`);
