@@ -36,7 +36,7 @@ Selling is never frozen. Making a rule stricter works at once, making it looser 
 |---|---|
 | ![A third buy within the hour, refused](docs/screens/refused.jpg) | ![An ice puzzle](docs/screens/game.jpg) |
 | **Forcing it doesn't help.** The buy went to Sui and the contract refused it. | **Proof of Chill.** Three boards, and Sui checks every move. |
-| ![A frozen buy with 4:19 left](docs/screens/halved.jpg) | ![Lofi answers a trader who is chasing](docs/screens/lofi.jpg) |
+| ![A frozen buy with 4:05 left](docs/screens/halved.jpg) | ![Lofi answers a trader who is chasing](docs/screens/lofi.jpg) |
 | **On ice.** A win halved the wait, and nothing has been bought. | **Lofi heard a chase** and added five minutes. |
 
 ```mermaid
