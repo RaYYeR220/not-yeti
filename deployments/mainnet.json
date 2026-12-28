@@ -1,1 +1,26 @@
-null
+{
+  "network": "mainnet",
+  "core": "0xca646bcb37e22f3bc4a5ac6e02813c293e226f8c48a2d11a931dcd5de5b8a7dd",
+  "adapter": "0xa4de3c9ab9889e63b273e14335a003c80a69c4e8a031b2b4fc778bc45b3d5fa0",
+  "registry": "0x85442605b1502a009d04c4217f1950775facdf52f9358d45532acb5abd2203d5",
+  "levelBook": "0x4630d69936ec19c47897e760bad3fb6b383d439c83ab882415758457858c550a",
+  "lofiCap": "0x209c21ab9178c672de6fd2f25c9ed08cb7a3a06b083eb8d3dd6b443186e4672e",
+  "cetus": "0x276cc3060ce52f746c711627dcc72fb859d75f0f31f6a0ed4cfe0ff32c7fdacd",
+  "cetusConfig": "0xdaa46292632c3c4d8f31f23ea0f9b36a28ff3677e9684980e4438403a67a3d8f",
+  "markets": [
+    {
+      "pool": "0xd6918afa64d432b84b48088d165b0dda0b7459463a7d66365f7ff890cae22d2d",
+      "baseIsA": true,
+      "quote": {
+        "type": "0x2::sui::SUI",
+        "symbol": "SUI",
+        "decimals": 9
+      },
+      "base": {
+        "type": "0xf22da9a24ad027cccb5f2d496cbe91de953d363513db08a3a734d361c7c17503::LOFI::LOFI",
+        "symbol": "LOFI",
+        "decimals": 9
+      }
+    }
+  ]
+}

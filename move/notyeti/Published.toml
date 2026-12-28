@@ -2,6 +2,15 @@
 # This file contains metadata about published versions of this package in different environments
 # This file SHOULD be committed to source control
 
+[published.mainnet]
+chain-id = "35834a8a"
+published-at = "0xca646bcb37e22f3bc4a5ac6e02813c293e226f8c48a2d11a931dcd5de5b8a7dd"
+original-id = "0xca646bcb37e22f3bc4a5ac6e02813c293e226f8c48a2d11a931dcd5de5b8a7dd"
+version = 1
+toolchain-version = "1.86.1"
+build-config = { flavor = "sui", edition = "2024" }
+upgrade-capability = "0xbab059ec094615ca44093ff115e7792937d757fa7356d9c966dc326448c049f1"
+
 [published.testnet]
 chain-id = "4c78adac"
 published-at = "0x85ab51c7637cd4a9f9a401b4031a4b06d1449457b19d4a76d2ae561cbd58e8d7"
