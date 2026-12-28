@@ -2,9 +2,8 @@ import { isValidPersonalMessageSignature } from "@mysten/sui/verify";
 import { isValidSuiAddress } from "@mysten/sui/utils";
 import { Actions, Reads } from "notyeti";
 import { z } from "zod";
-import { deployment } from "@/lib/deployment";
 import { TALK_MS, talkMessage } from "@/lib/talk";
-import { client, key } from "@/server/env";
+import { chainOf, key } from "@/server/env";
 import { addMinutes, factsFrom } from "@/server/frozen";
 import { askLofi, type LofiSays } from "@/server/lofi";
 
@@ -13,14 +12,15 @@ const Body = z.object({
   owner: Address, block: Address,
   until: z.number(), signature: z.base64().max(4_000),
   say: z.string().trim().min(1).max(400),
-  history: z.array(z.object({ who: z.enum(["trader", "lofi"]), text: z.string().max(400) })).max(8),
+  history: z.array(z.object({ who: z.enum(["trader", "lofi"]), text: z.string().max(400) })).max(14),
 });
 
-const act = new Actions(deployment);
-const reads = new Reads(client, act);
 const no = (error: string, status: number) => Response.json({ error }, { status });
 
 export async function POST(request: Request) {
+  const chain = chainOf(request);
+  if (!chain) return no("There is no such network", 400);
+  const { client, deployment } = chain, act = new Actions(deployment), reads = new Reads(client, act);
   const parsed = Body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return no("Lofi didn't catch that", 400);
   const { owner, block, until, signature, say, history } = parsed.data;

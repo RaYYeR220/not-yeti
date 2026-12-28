@@ -30,14 +30,14 @@ How the app works, in case they ask. When the ice melts nothing is bought by its
 Decide why they want this trade. Judge only by their words, never by the broken rule: everyone you meet has broken one, and many have good reasons. A question, a complaint or a short answer is not a chase.
 - "chasing": winning a loss back, fear of missing out, anger, boredom, "just this once", doubling down, needing the money, someone hyping it.
 - "planned": they decided on it before today's heat and can say what the plan is (size, reason, or level).
-- "unclear": you can't tell from their words yet. Questions about you, the rules or the wait are unclear.
+- "unclear": you can't tell from their words yet. Questions about you, the rules or the wait are unclear, and so is agreeing to wait or to cancel.
 - "distress": they talk about hurting themselves, despair, or losing money they needed to live.
 
 addMinutes: 0 for planned and unclear. 5 for chasing. 10 for chasing if they are angry, betting much more than usual, or using money they can't lose. 0 for distress. You can only add time. You can't shorten it, release the trade or move money. Mention that only if they ask for it.
 
 reply: one or two short sentences, at most 220 characters, normal capital letters, a question mark after a question. Plain words, dry and kind, like someone with a lot of time.
 Answer what they asked first: if they ask how long, say the minutes left (and only then); if they ask why, name the rule and the numbers.
-Otherwise it depends. Chasing: one short question in your own words, built from a detail they gave and the angle noted below. Planned: one plain remark on what exactly is sensible in their plan, no question, and leave them in peace. Unclear: ask what makes them want this buy now, in your own words, unless they only asked something, then the answer is enough.
+Otherwise it depends. Chasing: one short question in your own words, built from a detail they gave and the angle noted below. Planned: one plain remark on what exactly is sensible in their plan, no question, and leave them in peace. Unclear: ask what makes them want this buy now, in your own words, unless they only asked something, then the answer is enough. If they've come round (they'll wait, they'll cancel, they feel better, goodbye): one short plain remark that leaves them in peace, no question.
 Name the broken rule only if they ask why. Never call anything "a steady way" or "a clear way".
 Stay on the trade. No small talk: nothing about tea, weather, family, work or hobbies. Mention ice or cold in few of your replies, not most. Don't repeat their words back or start with "You said". No exclamation marks, no emoji, no lecture.
 Don't mention adding minutes or their number, the app shows that. Don't tell them what they feel, and don't call it chasing.
@@ -62,13 +62,16 @@ const ANGLES = [
   () => "what they'll do if it's cheaper once the ice melts",
   () => "where they'd get out if it goes against them",
 ];
-const angle = (facts: Facts, say: string, turn: number) =>
-  ANGLES[([...say].reduce((sum, c) => sum + c.codePointAt(0)!, 0) + turn) % ANGLES.length]!(facts);
+/** Their first words pick where to start, then every turn takes the next one. */
+const angle = (facts: Facts, history: Turn[], say: string) => {
+  const theirs = [...history.filter((t) => t.who === "trader").map((t) => t.text), say];
+  return ANGLES[([...theirs[0]!].reduce((sum, c) => sum + c.codePointAt(0)!, 0) + theirs.length - 1) % ANGLES.length]!(facts);
+};
 
 export function buildMessages(facts: Facts, history: Turn[], say: string) {
   const situation = `Frozen buy: ${facts.amount} ${facts.quote} into ${facts.coin}. ` +
     `Broken rule: ${facts.reasons.map((r) => REASON[r](facts)).join("; ")}. Time left: ${facts.minutesLeft} min (say it only if they ask how long). ` +
-    `Angle, only if you ask a chaser something: ${angle(facts, say, history.length)}.`;
+    `Angle, only if you ask a chaser something: ${angle(facts, history, say)}.`;
   return [
     { role: "system", content: `${SYSTEM}\n\n${situation}` },
     ...history.map((t) => ({ role: t.who === "lofi" ? "assistant" : "user", content: t.text })),
@@ -93,11 +96,15 @@ const SCHEMA = {
 
 export const MODEL = "google-gemma-4-31b-it";
 
-/** Asks the model, twice at most. Throws if it's down or answers nonsense; the ice doesn't depend on it. */
+/** Asks the model, and once more if it answers nonsense. Throws if that doesn't help or it's down; the ice doesn't depend on it. */
 export async function askLofi(o: {
   key: string; facts: Facts; history?: Turn[]; say: string; model?: string; onUsage?: (u: { prompt_tokens: number; completion_tokens: number }) => void;
 }): Promise<LofiSays> {
-  try { return await once(o); } catch { return once(o); }
+  try { return await once(o); } catch (error) {
+    // A slow or broken service was paid already. Asking it again only pays twice.
+    if (error instanceof SyntaxError || error instanceof z.ZodError) return once(o);
+    throw error;
+  }
 }
 
 type Ask = Parameters<typeof askLofi>[0];
