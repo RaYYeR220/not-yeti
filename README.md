@@ -8,7 +8,7 @@ On 27 and 28 December 2024, 800 wallets bought LOFI on Cetus. 39 of them bought 
 
 Token checkers look at the coin. Not Yeti looks at the person buying it.
 
-[Open the app](https://not-yeti.vercel.app/app) · [Trade real LOFI](https://not-yeti.vercel.app/live) · [Play a board](https://not-yeti.vercel.app/play) · [Docs](https://not-yeti.vercel.app/docs) · [Review it in five minutes](JUDGES.md) · [Proof](PROOF.md) · [Claims](CLAIMS.md)
+[Watch the demo](https://youtu.be/gP5T7uofrCI) · [Open the app](https://not-yeti.vercel.app/app) · [Trade real LOFI](https://not-yeti.vercel.app/live) · [Play a board](https://not-yeti.vercel.app/play) · [Docs](https://not-yeti.vercel.app/docs) · [Review it in five minutes](JUDGES.md) · [Proof](PROOF.md) · [Claims](CLAIMS.md)
 
 You need a browser with a fingerprint, a face or a PIN. No wallet, no SUI, no seed phrase: you start with practice money on Sui testnet. When you're ready, the same app trades real LOFI on Sui mainnet, through the LOFI/SUI pool on Cetus.
 
